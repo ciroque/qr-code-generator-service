@@ -5,11 +5,12 @@ defmodule QrCodeGenSvc.Render.Svg do
   Drawing is in module units: the viewBox is the code plus its quiet zone,
   and `width`/`height` scale it to `@scale` pixels a module. Data modules
   are one `<path>`, so even a large code stays compact. `style.shape` picks
-  the `QrCodeGenSvc.Render.Shape` strategy for the data modules; the
-  finder patterns are always drawn square so scanners can find them.
+  the `QrCodeGenSvc.Render.Shape` strategy for the data modules, and
+  `style.eyes` how `QrCodeGenSvc.Render.Eyes` draws the finder patterns.
   """
 
-  alias QrCodeGenSvc.{Matrix, Render.Shape, Style}
+  alias QrCodeGenSvc.{Matrix, Style}
+  alias QrCodeGenSvc.Render.{Eyes, Shape}
 
   @scale 10
   @quiet_zone 4
@@ -21,8 +22,8 @@ defmodule QrCodeGenSvc.Render.Svg do
     pixels = total * @scale
     dark? = &Matrix.dark?(matrix, &1, &2)
 
-    {finders, data} =
-      Enum.split_with(Matrix.dark_cells(matrix), fn {x, y} -> Matrix.in_finder?(matrix, x, y) end)
+    data =
+      Enum.reject(Matrix.dark_cells(matrix), fn {x, y} -> Matrix.in_finder?(matrix, x, y) end)
 
     IO.iodata_to_binary([
       ~s|<svg width="#{pixels}" height="#{pixels}" viewBox="0 0 #{total} #{total}" |,
@@ -31,7 +32,8 @@ defmodule QrCodeGenSvc.Render.Svg do
       ~s|<g transform="translate(#{@quiet_zone} #{@quiet_zone})" fill="#000000">|,
       ~s|<path d="|,
       Shape.module(style.shape).path(data, dark?),
-      Shape.module(:square).path(finders, dark?),
+      ~s|"/><path fill-rule="evenodd" d="|,
+      Eyes.path(matrix, style.eyes),
       ~s|"/></g></svg>|
     ])
   end

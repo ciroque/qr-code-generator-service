@@ -7,7 +7,7 @@ defmodule QrCodeGenSvc.Generator do
   """
 
   alias QrCodeGenSvc.{Caption, Encoder, Style}
-  alias QrCodeGenSvc.Render.{Png, Svg}
+  alias QrCodeGenSvc.Render.{Fill, Png, Svg}
 
   # The most a version 40 QR code holds in byte mode at each level of error
   # correction. Anything longer cannot be encoded, so it is refused before
@@ -61,7 +61,7 @@ defmodule QrCodeGenSvc.Generator do
 
       true ->
         with {:ok, matrix} <- Encoder.encode(string_data, @level) do
-          matrix |> draw(format, style) |> add_caption(caption)
+          matrix |> draw(format, style) |> add_caption(caption, style)
         end
     end
   end
@@ -69,8 +69,10 @@ defmodule QrCodeGenSvc.Generator do
   defp draw(matrix, :svg, style), do: Svg.render(matrix, style)
   defp draw(matrix, :png, _style), do: Png.render(matrix)
 
-  defp add_caption(image, nil), do: {:ok, image}
-  defp add_caption(svg, caption), do: Caption.add(svg, caption)
+  defp add_caption(image, nil, _style), do: {:ok, image}
+
+  defp add_caption(svg, caption, style),
+    do: Caption.add(svg, caption, color: Fill.solid(style), background: style.background)
 
   # Helper function to convert various data types to strings
   defp convert_to_string(data) when is_binary(data), do: data

@@ -18,9 +18,9 @@ defmodule QrCodeGenSvc.RenderTest do
       assert svg =~ ~r/\A<svg width="#{pixels}" height="#{pixels}" viewBox="0 0 29 29"/
     end
 
-    test "draws the modules as one path", %{matrix: matrix} do
+    test "draws the data modules as one path and the eyes as another", %{matrix: matrix} do
       svg = Svg.render(matrix)
-      assert length(Regex.scan(~r/<path /, svg)) == 1
+      assert length(Regex.scan(~r/<path /, svg)) == 2
     end
   end
 
@@ -60,12 +60,36 @@ defmodule QrCodeGenSvc.RenderTest do
       assert path == IO.iodata_to_binary(Path.rounded_rect(3, 3, 1, 1, 0.5))
     end
 
-    test "finder patterns stay square whatever the shape", %{matrix: matrix} do
+    test "the shape draws data modules only, never the finder patterns", %{matrix: matrix} do
       svg = Svg.render(matrix, %Style{shape: :dots})
-      # The top-left finder's corner module is drawn as a unit square.
-      assert svg =~ "M0 0h1v1h-1Z"
-      refute svg =~ ~r/M0\.05 0\.5a/
-      assert Matrix.in_finder?(matrix, 0, 0)
+      [data_path] = Regex.run(~r/<path d="([^"]*)"/, svg, capture: :all_but_first)
+      dots = length(Regex.scan(~r/M/, data_path))
+
+      finder_cells =
+        Enum.count(Matrix.dark_cells(matrix), fn {x, y} -> Matrix.in_finder?(matrix, x, y) end)
+
+      assert dots == length(Matrix.dark_cells(matrix)) - finder_cells
+    end
+  end
+
+  describe "eyes" do
+    test "are drawn as one even-odd path of three shapes each", %{matrix: matrix} do
+      for eyes <- QrCodeGenSvc.Render.Eyes.names() do
+        svg = Svg.render(matrix, %Style{eyes: eyes})
+
+        [eye_path] =
+          Regex.run(~r/<path fill-rule="evenodd" d="([^"]*)"/, svg, capture: :all_but_first)
+
+        assert length(Regex.scan(~r/M/, eye_path)) == 9
+      end
+    end
+
+    test "square eyes cover the finder patterns' 7x7 squares", %{matrix: matrix} do
+      svg = Svg.render(matrix)
+      far = matrix.size - 7
+      assert svg =~ "M0 0H7V7H0V0Z"
+      assert svg =~ "M#{far} 0H#{far + 7}V7H#{far}V0Z"
+      assert svg =~ "M0 #{far}H7V#{far + 7}H0V#{far}Z"
     end
   end
 
@@ -80,6 +104,16 @@ defmodule QrCodeGenSvc.RenderTest do
 
   describe "scanning" do
     @describetag :scan
+
+    for eyes <- QrCodeGenSvc.Render.Eyes.names() do
+      test "#{eyes} eyes scan with each shape" do
+        for shape <- Shape.names(), data <- ["hello", "https://example.com/#{unquote(eyes)}"] do
+          {:ok, matrix} = Encoder.encode(data, :quartile)
+          svg = Svg.render(matrix, %Style{shape: shape, eyes: unquote(eyes)})
+          assert {shape, Scanner.decode(svg)} == {shape, {:ok, data}}
+        end
+      end
+    end
 
     for shape <- Shape.names() do
       test "#{shape} modules scan, short and long" do

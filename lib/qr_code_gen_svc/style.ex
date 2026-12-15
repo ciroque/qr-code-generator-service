@@ -6,13 +6,13 @@ defmodule QrCodeGenSvc.Style do
   other than the default needs SVG output.
   """
 
-  alias QrCodeGenSvc.Render.Shape
+  alias QrCodeGenSvc.Render.{Eyes, Shape}
 
-  defstruct shape: :square
+  defstruct shape: :square, eyes: :square
 
-  @type t :: %__MODULE__{shape: atom()}
+  @type t :: %__MODULE__{shape: atom(), eyes: atom()}
 
-  @fields ~w(shape)
+  @fields ~w(shape eyes)
 
   @doc "The fields a style object may have."
   def fields, do: @fields
@@ -29,8 +29,9 @@ defmodule QrCodeGenSvc.Style do
 
   def validate(params) when is_map(params) do
     with :ok <- known_fields(params),
-         {:ok, shape} <- choice(params, "shape", Shape.names(), :square) do
-      {:ok, %__MODULE__{shape: shape}}
+         {:ok, shape} <- choice(params, "shape", Shape.names(), :square),
+         {:ok, eyes} <- choice(params, "eyes", Eyes.names(), :square) do
+      {:ok, %__MODULE__{shape: shape, eyes: eyes}}
     end
   end
 

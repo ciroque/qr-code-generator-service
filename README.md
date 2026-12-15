@@ -8,8 +8,9 @@ with a web form for using it from a browser. Deployed at
 ## Web form
 
 `https://qrcgs.stochastica.xyz/` is a form for the API: enter text or a
-link, an optional caption and SVG or PNG, and it shows the QR code with a
-Download button. It's a static page (`priv/static/index.html` and
+link, an optional caption, SVG or PNG and, for SVG, a style (shape,
+corners, colours and a logo), and it shows the QR code with a Download
+button. It's a static page (`priv/static/index.html` and
 `priv/static/assets/`) whose script calls `POST /api/qr-code` on the same
 origin, so it needs no CORS. It's served with a strict
 Content-Security-Policy: no inline script or style, and the image is shown
@@ -24,9 +25,28 @@ Request body (JSON):
 
 | Field | | |
 |---|---|---|
-| `data` | required | What to encode: a string, number, or any JSON value (objects and arrays are encoded as JSON text). At most 1,663 bytes. |
+| `data` | required | What to encode: a string, number, or any JSON value (objects and arrays are encoded as JSON text). At most 1,663 bytes, or 1,273 with a logo. |
 | `format` | optional | `"svg"` (default) or `"png"` |
 | `caption` | optional | A line of text printed under the code, SVG only. Up to 100 characters, no line breaks; long captions wrap onto up to three lines. |
+| `style` | optional | How the code looks, SVG only: an object with the fields below, all optional. |
+
+`style` fields:
+
+| Field | Values | Default |
+|---|---|---|
+| `shape` | How data modules are drawn: `"square"`, `"dots"`, `"rounded"`, or `"connected"` (neighbouring modules join into smooth shapes) | `"square"` |
+| `eyes` | How the three corner finder patterns are drawn: `"square"`, `"rounded"` or `"circle"` | `"square"` |
+| `color` | The code's colour, `"#rrggbb"` | `"#000000"` |
+| `gradient` | Instead of `color`, two colours, `["#rrggbb", "#rrggbb"]`, for a gradient from the top-left corner to the bottom-right | none |
+| `background` | `"#rrggbb"` | `"#ffffff"` |
+| `logo` | A PNG or JPEG, base64-encoded, at most 64 KiB, shown in the middle of the code | none |
+
+So codes still scan, each code colour must be darker than the background
+with a [WCAG contrast ratio](https://www.w3.org/TR/WCAG21/#dfn-contrast-ratio)
+of at least 4.5:1. A logo covers about a fifth of the code's width. The
+code then uses the highest error correction (about 30% can be lost and
+still scan), so it holds less data. A caption takes the code's colour (a
+gradient's first) and background.
 
 The `Accept` header decides the shape of the response:
 
@@ -47,9 +67,9 @@ Errors are JSON, `{"error": "…"}`:
 
 | Status | When |
 |---|---|
-| 400 | `data` missing or empty; unknown `format`; `format` conflicts with `Accept`; invalid `caption`, or `caption` with PNG |
+| 400 | `data` missing or empty; unknown `format`; `format` conflicts with `Accept`; invalid `caption`, or `caption` with PNG; invalid `style` (the message names the field), or a non-default `style` with PNG |
 | 406 | `Accept` names nothing the API can return (e.g. `text/html` alone) |
-| 413 | `data` over 1,663 bytes, or a request body over 16 KB |
+| 413 | `data` over 1,663 bytes (1,273 with a logo), or a request body over 96 KiB |
 | 422 | `data` couldn't be encoded |
 | 429 | Rate limit: creating QR codes is limited to 3 a minute per client (from Traefik, plain text, not JSON) |
 
@@ -70,6 +90,12 @@ curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
 curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
   -H 'content-type: application/json' -H 'accept: image/svg+xml' \
   -d '{"data":"https://example.com","caption":"Scan for the menu"}' -o qr.svg
+
+# Styled SVG: connected modules, round corners, a gradient and a logo
+curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
+  -H 'content-type: application/json' -H 'accept: image/svg+xml' \
+  -d "{\"data\":\"https://example.com\",\"style\":{\"shape\":\"connected\",\"eyes\":\"circle\",
+       \"gradient\":[\"#1a237e\",\"#880e4f\"],\"logo\":\"$(base64 -w0 logo.png)\"}}" -o qr.svg
 
 # JSON with a base64 PNG
 curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
@@ -114,6 +140,25 @@ mix test
 mix credo --all
 mix dialyzer
 ```
+
+`mix test` includes scan tests, which render codes in every style and
+decode them with real tools. They run only where `rsvg-convert` (librsvg)
+and `zbarimg` (zbar) are installed. Otherwise they are skipped, as in CI.
+
+### How codes are drawn
+
+The [`qr_code`](https://hex.pm/packages/qr_code) library only encodes:
+
+- `QrCodeGenSvc.Encoder` is a behaviour, and
+  `QrCodeGenSvc.Encoder.QRCodeLibrary` adapts the library's result into our
+  own `QrCodeGenSvc.Matrix`.
+- `QrCodeGenSvc.Render.Svg` and `QrCodeGenSvc.Render.Png` draw that matrix.
+- In SVG, each module shape is a `QrCodeGenSvc.Render.Shape` strategy.
+  `Render.Eyes`, `Render.Fill` and `Render.Logo` add the corners, colours
+  and logo on top of any shape.
+- To add a shape, implement the behaviour and list it in
+  `Render.Shape`. The API and the scan tests pick it up from there, and a
+  page test fails until the web form offers it too.
 
 In production the app reads `SECRET_KEY_BASE`, `QCGS_PHX_HOST` (default
 `qcgs.ciroque.solutions`) and `QCGS_PORT` (default `7117`); see

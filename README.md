@@ -70,6 +70,28 @@ curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
 `GET /api/probez/startz`, `/api/probez/livez` and `/api/probez/readyz`
 return `{"status": "OK"}`.
 
+## Releasing
+
+Versions live in `mix.exs` and the chart's `Chart.yaml` (`version` and
+`appVersion`); `mix qrcgs.version` keeps the three in step:
+
+```bash
+mix qrcgs.version            # print the current version
+mix qrcgs.version minor      # or patch, major, or e.g. 0.3.0-rc.1
+```
+
+Bump the version in a PR, merge it, then tag the merge commit on `main`:
+
+```bash
+git tag -a v0.3.0 -m "qr-code-gen-svc 0.3.0" && git push origin v0.3.0
+```
+
+The Release workflow checks the tag against the files, runs the tests,
+Credo and Dialyzer, builds, signs and scans the image, and publishes a
+GitHub Release whose `qr-code-gen-svc-X.Y.Z.tgz` is the Helm chart with
+that image's digest built in. A tag like `v0.3.0-rc.1` makes a
+prerelease. See the chart's README to deploy one.
+
 ## Development
 
 ```bash

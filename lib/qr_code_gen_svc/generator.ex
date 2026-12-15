@@ -1,20 +1,31 @@
 defmodule QrCodeGenSvc.Generator do
-  @moduledoc "Renders arbitrary request data as a QR code, in SVG or PNG."
+  @moduledoc """
+  Renders arbitrary request data as a QR code, in SVG or PNG.
 
-  alias QrCodeGenSvc.Caption
+  Encoding goes through `QrCodeGenSvc.Encoder`; drawing is done by
+  `QrCodeGenSvc.Render.Svg` and `QrCodeGenSvc.Render.Png`.
+  """
 
-  # The most a version 40 QR code holds in byte mode at quartile error
+  alias QrCodeGenSvc.{Caption, Encoder}
+  alias QrCodeGenSvc.Render.{Png, Svg}
+
+  # The most a version 40 QR code holds in byte mode at each level of error
   # correction. Anything longer cannot be encoded, so it is refused before
   # the encoder spends any time on it.
-  @max_bytes 1663
+  @max_bytes %{low: 2953, medium: 2331, quartile: 1663, high: 1273}
+  @level :quartile
 
   @formats [:svg, :png]
 
   @type format :: :svg | :png
 
-  def max_bytes, do: @max_bytes
+  @doc "The most bytes of data a code can hold at the default error correction."
+  def max_bytes, do: max_bytes(@level)
 
-  @doc "The output formats generate_qr_code/2 can render."
+  @doc "The most bytes of data a code can hold at `level`."
+  def max_bytes(level), do: Map.fetch!(@max_bytes, level)
+
+  @doc "The output formats generate_qr_code/3 can render."
   def formats, do: @formats
 
   @doc """
@@ -25,30 +36,35 @@ defmodule QrCodeGenSvc.Generator do
 
     * `:caption` - a line of text to print under the code (SVG only),
       already checked with `QrCodeGenSvc.Caption.validate/1`.
+
+  Errors: `{:too_large, max_bytes}`, `:caption_needs_svg`, or the
+  encoder's own error.
   """
   @spec generate_qr_code(term(), format(), keyword()) :: {:ok, binary()} | {:error, term()}
   def generate_qr_code(data, format \\ :svg, opts \\ []) when format in @formats do
     string_data = convert_to_string(data)
     caption = Keyword.get(opts, :caption)
+    max = max_bytes(@level)
 
     cond do
-      byte_size(string_data) > @max_bytes ->
-        {:error, :too_large}
+      byte_size(string_data) > max ->
+        {:error, {:too_large, max}}
 
       caption != nil and format != :svg ->
         {:error, :caption_needs_svg}
 
       true ->
-        string_data
-        |> QRCode.create(:quartile)
-        |> QRCode.render(format)
-        |> add_caption(caption)
+        with {:ok, matrix} <- Encoder.encode(string_data, @level) do
+          matrix |> draw(format) |> add_caption(caption)
+        end
     end
   end
 
-  defp add_caption(rendered, nil), do: rendered
-  defp add_caption({:ok, svg}, caption), do: Caption.add(svg, caption)
-  defp add_caption(error, _caption), do: error
+  defp draw(matrix, :svg), do: Svg.render(matrix)
+  defp draw(matrix, :png), do: Png.render(matrix)
+
+  defp add_caption(image, nil), do: {:ok, image}
+  defp add_caption(svg, caption), do: Caption.add(svg, caption)
 
   # Helper function to convert various data types to strings
   defp convert_to_string(data) when is_binary(data), do: data

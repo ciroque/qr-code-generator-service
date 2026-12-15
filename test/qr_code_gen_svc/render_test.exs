@@ -221,6 +221,23 @@ defmodule QrCodeGenSvc.RenderTest do
       end
     end
 
+    test "every font's file is found by its family name" do
+      # The same font and measurements under a family no file has: resvg
+      # falls back to DejaVu Sans. If the real family drew the same, its
+      # file's name didn't match and it fell back too.
+      for font <- QrCodeGenSvc.Font.all(), font.name != :sans do
+        render = fn font ->
+          {:ok, png} =
+            QrCodeGenSvc.Generator.generate_qr_code("hello", :png, caption: "Scan me", font: font)
+
+          png
+        end
+
+        refute {font.name, render.(font)} ==
+                 {font.name, render.(%{font | family: "No Such Font"})}
+      end
+    end
+
     test "colours and gradients scan" do
       data = "https://example.com/colours"
       {:ok, matrix} = Encoder.encode(data, :quartile)

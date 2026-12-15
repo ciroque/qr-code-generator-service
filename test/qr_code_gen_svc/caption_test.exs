@@ -115,15 +115,31 @@ defmodule QrCodeGenSvc.CaptionTest do
 
     test "sizes and spaces text by the font's measurements" do
       text = String.duplicate("menu ", 6)
-      size = fn font -> font_size(Caption.add(@svg, text, font: Font.get!(font))) end
 
-      # Oswald is condensed: the same text fits at a larger size.
-      assert size.(:oswald) > size.(:sans)
+      size = fn font, text ->
+        font_size(Caption.add(@svg, text, font: Font.get!(font), format: :png))
+      end
+
+      # Oswald is condensed: in a PNG the same text fits at a larger size...
+      assert size.(:oswald, text) > size.(:sans, text)
+
+      # ...unless it has a letter Oswald lacks, drawn in DejaVu Sans instead.
+      greek = String.duplicate("μενού ", 6)
+      assert size.(:oswald, greek) == size.(:sans, greek)
 
       # Pacifico's tall swashes get more room between lines.
       {:ok, sans} = Caption.add(@svg, @two_lines)
       {:ok, script} = Caption.add(@svg, @two_lines, font: Font.get!(:pacifico))
       assert line_gap(script) / font_size({:ok, script}) > line_gap(sans) / font_size({:ok, sans})
+    end
+
+    test "sizes SVG text for a viewer that lacks the font" do
+      text = String.duplicate("menu ", 6)
+
+      for name <- [:inter, :oswald, :pacifico] do
+        {:ok, out} = Caption.add(@svg, text, font: Font.get!(name))
+        assert {name, font_size({:ok, out})} == {name, font_size(Caption.add(@svg, text))}
+      end
     end
 
     test "refuses SVG it doesn't recognise" do

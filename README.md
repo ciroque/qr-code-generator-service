@@ -51,8 +51,10 @@ gradient's first) and background.
 A PNG caption is drawn in the chosen font exactly. An SVG caption only
 names the font, followed by a generic family (`'Pacifico', cursive`), so a
 viewer without that font installed shows a similar one of its own. Oswald
-and Pacifico lack Greek and Cyrillic; a PNG caption that needs those
-letters is drawn in DejaVu Sans.
+and Pacifico lack Greek and some accented Latin letters; a PNG caption
+that needs them is drawn in DejaVu Sans. Wherever a caption may be drawn
+in a wider font than the one chosen (in SVG, or with such letters), it is
+sized to fit DejaVu Sans, so it is never cut off.
 
 The `Accept` header decides the shape of the response:
 

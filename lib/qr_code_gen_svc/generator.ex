@@ -57,7 +57,7 @@ defmodule QrCodeGenSvc.Generator do
 
     with :ok <- fits(string_data, level),
          {:ok, matrix} <- Encoder.encode(string_data, level),
-         {:ok, svg} <- matrix |> Svg.render(style) |> add_caption(caption, style, font) do
+         {:ok, svg} <- matrix |> Svg.render(style) |> add_caption(caption, style, font, format) do
       to_format(svg, format)
     end
   end
@@ -75,14 +75,15 @@ defmodule QrCodeGenSvc.Generator do
   defp to_format(svg, :svg), do: {:ok, svg}
   defp to_format(svg, :png), do: Png.render(svg)
 
-  defp add_caption(image, nil, _style, _font), do: {:ok, image}
+  defp add_caption(image, nil, _style, _font, _format), do: {:ok, image}
 
-  defp add_caption(svg, caption, style, font),
+  defp add_caption(svg, caption, style, font, format),
     do:
       Caption.add(svg, caption,
         color: Fill.solid(style),
         background: style.background,
-        font: font
+        font: font,
+        format: format
       )
 
   # Helper function to convert various data types to strings

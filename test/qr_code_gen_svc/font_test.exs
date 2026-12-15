@@ -38,6 +38,32 @@ defmodule QrCodeGenSvc.FontTest do
     assert Font.css_family(Font.get!(:pacifico)) == "'Pacifico', cursive"
   end
 
+  describe "layout_width/3" do
+    test "is a narrow font's own width in a PNG it fully covers" do
+      oswald = Font.get!(:oswald)
+      assert Font.layout_width(oswald, "Scan for the menu, café", :png) == oswald.em_width
+    end
+
+    test "is DejaVu Sans's width where something wider may draw the text" do
+      sans = Font.default().em_width
+
+      for name <- [:inter, :oswald, :pacifico] do
+        font = Font.get!(name)
+        # An SVG viewer may not have the font.
+        assert {name, Font.layout_width(font, "Scan me", :svg)} == {name, sans}
+        # Greek isn't in its list, so a PNG may fall back to DejaVu Sans.
+        assert {name, Font.layout_width(font, "Scan me Ω", :png)} == {name, sans}
+      end
+    end
+
+    test "is a wide font's own width, whatever the text" do
+      for name <- [:sans, :serif, :mono], format <- [:svg, :png] do
+        font = Font.get!(name)
+        assert Font.layout_width(font, "Ωμέγα", format) == font.em_width
+      end
+    end
+  end
+
   test "every font file is bundled, with a licence" do
     dir = Application.app_dir(:qr_code_gen_svc, "priv/fonts")
     licences = dir |> File.ls!() |> Enum.filter(&String.starts_with?(&1, "LICENSE-"))

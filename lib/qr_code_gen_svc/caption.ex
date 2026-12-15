@@ -57,7 +57,9 @@ defmodule QrCodeGenSvc.Caption do
 
   Options: `:color` for the text and `:background` for the band behind
   it, both `#rrggbb`, black on white by default; `:font`, a
-  `QrCodeGenSvc.Font`, `Font.default/0` by default.
+  `QrCodeGenSvc.Font`, `Font.default/0` by default; `:format`, `:svg`
+  (the default) or `:png`, the output the SVG becomes, since an SVG
+  viewer may not have the font (see `Font.layout_width/3`).
   """
   @spec add(binary(), String.t(), keyword()) :: {:ok, binary()} | {:error, :unexpected_svg}
   def add(svg, text, opts \\ []) do
@@ -71,14 +73,15 @@ defmodule QrCodeGenSvc.Caption do
     color = Keyword.get(opts, :color, "#000000")
     background = Keyword.get(opts, :background, "#ffffff")
     font = Keyword.get(opts, :font) || Font.default()
+    em_width = Font.layout_width(font, text, Keyword.get(opts, :format, :svg))
     available = width * 0.9
-    lines = layout(text, available, width * @readable, font.em_width)
+    lines = layout(text, available, width * @readable, em_width)
     longest = lines |> Enum.map(&String.length/1) |> Enum.max()
 
     # As large as reads well, smaller when the longest line needs it, never
     # under 8px.
     font_size =
-      (available / (font.em_width * longest))
+      (available / (em_width * longest))
       |> min(width * @largest)
       |> max(8.0)
       |> Float.round(1)
@@ -93,7 +96,7 @@ defmodule QrCodeGenSvc.Caption do
       |> Enum.with_index()
       |> Enum.map(fn {line, i} ->
         y = Float.round(height + font_size / 2 + line_height * (i + 0.5), 1)
-        text_element(line, width / 2, y, font_size, available, color, font)
+        text_element(line, {width / 2, y}, font_size, {available, em_width}, color, font)
       end)
 
     ~s(<svg xmlns="http://www.w3.org/2000/svg" width="#{width}" height="#{total}" viewBox="0 0 #{width} #{total}">) <>
@@ -101,11 +104,11 @@ defmodule QrCodeGenSvc.Caption do
       svg <> Enum.join(texts) <> "</svg>"
   end
 
-  defp text_element(line, x, y, font_size, available, color, font) do
+  defp text_element(line, {x, y}, font_size, {available, em_width}, color, font) do
     # At the 8px floor a long line could still be too wide: make the
     # renderer squeeze it into the available width instead of clipping it.
     fit =
-      if font.em_width * String.length(line) * font_size > available,
+      if em_width * String.length(line) * font_size > available,
         do: ~s( textLength="#{Float.round(available, 1)}" lengthAdjust="spacingAndGlyphs"),
         else: ""
 

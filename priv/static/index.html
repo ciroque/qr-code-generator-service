@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QR Code Generator</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>QR Code Generator</h1>
+
+    <form id="qr-form" novalidate>
+      <label for="data">Text or link to encode</label>
+      <textarea id="data" name="data" rows="4" required
+                placeholder="https://example.com"></textarea>
+      <p class="hint"><span id="data-count">0</span> / <span id="data-max">1663</span> bytes</p>
+
+      <label for="caption">Caption <span class="optional">(optional, SVG only)</span></label>
+      <input id="caption" name="caption" type="text" maxlength="100"
+             placeholder="Printed under the code">
+
+      <fieldset>
+        <legend>Format</legend>
+        <label class="inline"><input type="radio" name="format" value="svg" checked> SVG</label>
+        <label class="inline"><input type="radio" name="format" value="png"> PNG</label>
+      </fieldset>
+
+      <button id="submit" type="submit">Create QR code</button>
+    </form>
+
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <section id="result" hidden aria-live="polite">
+      <img id="qr-image" alt="Generated QR code">
+      <a id="download" class="button" download>Download</a>
+    </section>
+
+    <footer>
+      Limited to 3 codes a minute. <span id="version"></span>
+    </footer>
+  </main>
+</body>
+</html>

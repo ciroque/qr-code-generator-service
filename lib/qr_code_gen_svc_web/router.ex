@@ -7,6 +7,36 @@ defmodule QrCodeGenSvcWeb.Router do
     plug QrCodeGenSvcWeb.Plugs.VersionHeader
   end
 
+  # The form's page. Its script and styles are files under /assets, so the
+  # policy allows no inline code; the generated image is shown from a
+  # blob: URL.
+  @content_security_policy Enum.join(
+                             [
+                               "default-src 'none'",
+                               "script-src 'self'",
+                               "style-src 'self'",
+                               "img-src 'self' blob:",
+                               "connect-src 'self'",
+                               "form-action 'self'",
+                               "base-uri 'none'",
+                               "frame-ancestors 'none'"
+                             ],
+                             "; "
+                           )
+
+  pipeline :page do
+    plug :put_secure_browser_headers, %{
+      "content-security-policy" => @content_security_policy,
+      "referrer-policy" => "no-referrer"
+    }
+  end
+
+  scope "/", QrCodeGenSvcWeb do
+    pipe_through :page
+
+    get "/", PageController, :index
+  end
+
   scope "/api", QrCodeGenSvcWeb do
     pipe_through :api
 

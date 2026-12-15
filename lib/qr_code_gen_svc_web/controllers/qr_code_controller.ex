@@ -35,12 +35,8 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
          {:ok, image} <- Generator.generate_qr_code(data, format, caption: caption) do
       send_image(conn, response, format, image)
     else
-      {:error, :too_large} ->
-        error(
-          conn,
-          :request_entity_too_large,
-          "data is longer than #{Generator.max_bytes()} bytes"
-        )
+      {:error, {:too_large, max}} ->
+        error(conn, :request_entity_too_large, "data is longer than #{max} bytes")
 
       {:error, {:bad_request, message}} ->
         error(conn, :bad_request, message)

@@ -39,6 +39,7 @@ Errors are JSON, `{"error": "…"}`:
 | 406 | `Accept` names nothing the API can return (e.g. `text/html` alone) |
 | 413 | `data` over 1,663 bytes, or a request body over 16 KB |
 | 422 | `data` couldn't be encoded |
+| 429 | Rate limit: creating QR codes is limited to 3 a minute per client (from Traefik, plain text, not JSON) |
 
 ### Examples
 

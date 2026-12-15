@@ -21,14 +21,15 @@ defmodule QrCodeGenSvcWeb.Endpoint do
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
-  # Bodies are capped well above the QR capacity (see
-  # QrCodeGenSvc.Generator.max_bytes/0) to leave room for JSON escaping;
-  # larger ones get a 413 before they are read in full. No multipart: the
-  # API takes no file uploads.
+  # Bodies are capped to fit the largest request: a logo of up to 64 KiB
+  # as base64 (QrCodeGenSvc.Render.Logo.max_bytes/0), the data (see
+  # QrCodeGenSvc.Generator.max_bytes/1) and room for JSON escaping. Larger
+  # ones get a 413 before they are read in full. No multipart: the logo
+  # comes as base64 in the JSON.
   plug Plug.Parsers,
     parsers: [:urlencoded, :json],
     pass: ["*/*"],
-    length: 16_384,
+    length: 98_304,
     json_decoder: Phoenix.json_library()
 
   plug Plug.MethodOverride

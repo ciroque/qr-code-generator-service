@@ -14,6 +14,7 @@ defmodule QrCodeGenSvc.Generator do
   # the encoder spends any time on it.
   @max_bytes %{low: 2953, medium: 2331, quartile: 1663, high: 1273}
   @level :quartile
+  @logo_level :high
 
   @formats [:svg, :png]
 
@@ -47,7 +48,8 @@ defmodule QrCodeGenSvc.Generator do
     string_data = convert_to_string(data)
     caption = Keyword.get(opts, :caption)
     style = Keyword.get(opts, :style) || %Style{}
-    max = max_bytes(@level)
+    level = level(style)
+    max = max_bytes(level)
 
     cond do
       byte_size(string_data) > max ->
@@ -60,11 +62,15 @@ defmodule QrCodeGenSvc.Generator do
         {:error, :style_needs_svg}
 
       true ->
-        with {:ok, matrix} <- Encoder.encode(string_data, @level) do
+        with {:ok, matrix} <- Encoder.encode(string_data, level) do
           matrix |> draw(format, style) |> add_caption(caption, style)
         end
     end
   end
+
+  @doc "The error correction a code in `style` uses: higher with a logo, which hides modules."
+  def level(%Style{logo: nil}), do: @level
+  def level(%Style{}), do: @logo_level
 
   defp draw(matrix, :svg, style), do: Svg.render(matrix, style)
   defp draw(matrix, :png, _style), do: Png.render(matrix)

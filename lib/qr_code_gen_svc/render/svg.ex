@@ -7,11 +7,12 @@ defmodule QrCodeGenSvc.Render.Svg do
   are one `<path>`, so even a large code stays compact. `style.shape` picks
   the `QrCodeGenSvc.Render.Shape` strategy for the data modules, and
   `style.eyes` how `QrCodeGenSvc.Render.Eyes` draws the finder patterns.
-  `QrCodeGenSvc.Render.Fill` paints both, on `style.background`.
+  `QrCodeGenSvc.Render.Fill` paints both, on `style.background`, and
+  `QrCodeGenSvc.Render.Logo` puts any logo in the middle.
   """
 
   alias QrCodeGenSvc.{Matrix, Style}
-  alias QrCodeGenSvc.Render.{Eyes, Fill, Shape}
+  alias QrCodeGenSvc.Render.{Eyes, Fill, Logo, Shape}
 
   @scale 10
   @quiet_zone 4
@@ -24,7 +25,10 @@ defmodule QrCodeGenSvc.Render.Svg do
     dark? = &Matrix.dark?(matrix, &1, &2)
 
     data =
-      Enum.reject(Matrix.dark_cells(matrix), fn {x, y} -> Matrix.in_finder?(matrix, x, y) end)
+      matrix
+      |> Matrix.dark_cells()
+      |> Enum.reject(fn {x, y} -> Matrix.in_finder?(matrix, x, y) end)
+      |> without_logo_area(style, size)
 
     IO.iodata_to_binary([
       ~s|<svg width="#{pixels}" height="#{pixels}" viewBox="0 0 #{total} #{total}" |,
@@ -36,9 +40,23 @@ defmodule QrCodeGenSvc.Render.Svg do
       Shape.module(style.shape).path(data, dark?),
       ~s|"/><path fill-rule="evenodd" d="|,
       Eyes.path(matrix, style.eyes),
-      ~s|"/></g></svg>|
+      ~s|"/>|,
+      logo(style, size),
+      ~s|</g></svg>|
     ])
   end
+
+  defp without_logo_area(cells, %Style{logo: nil}, _size), do: cells
+
+  defp without_logo_area(cells, %Style{}, size) do
+    area = Logo.area(size)
+    Enum.reject(cells, &Logo.covers?(area, &1))
+  end
+
+  defp logo(%Style{logo: nil}, _size), do: []
+
+  defp logo(%Style{logo: logo, background: background}, size),
+    do: Logo.element(logo, size, background)
 
   def scale, do: @scale
   def quiet_zone, do: @quiet_zone

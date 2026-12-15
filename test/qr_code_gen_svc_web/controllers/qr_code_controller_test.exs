@@ -192,7 +192,7 @@ defmodule QrCodeGenSvcWeb.QrCodeControllerTest do
     end
 
     test "refuses a body over the parser limit with 413", %{conn: conn} do
-      body = Jason.encode!(%{data: String.duplicate("x", 20_000)})
+      body = Jason.encode!(%{data: String.duplicate("x", 100_000)})
 
       assert_error_sent 413, fn ->
         conn

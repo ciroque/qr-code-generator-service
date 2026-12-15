@@ -8,28 +8,33 @@ defmodule QrCodeGenSvc.Style do
   Colours must keep the code scannable: each colour of the code (`color`,
   or both of `gradient`) must be darker than `background`, with a WCAG
   contrast ratio of at least 4.5:1.
+
+  A `logo` (see `QrCodeGenSvc.Render.Logo`) makes the code use the
+  highest error correction, which holds less data.
   """
 
   alias QrCodeGenSvc.Color
-  alias QrCodeGenSvc.Render.{Eyes, Shape}
+  alias QrCodeGenSvc.Render.{Eyes, Logo, Shape}
 
   defstruct shape: :square,
             eyes: :square,
             color: "#000000",
             gradient: nil,
-            background: "#ffffff"
+            background: "#ffffff",
+            logo: nil
 
   @type t :: %__MODULE__{
           shape: atom(),
           eyes: atom(),
           color: Color.t(),
           gradient: [Color.t()] | nil,
-          background: Color.t()
+          background: Color.t(),
+          logo: Logo.t() | nil
         }
 
   @min_contrast 4.5
 
-  @fields ~w(shape eyes color gradient background)
+  @fields ~w(shape eyes color gradient background logo)
 
   @doc "The fields a style object may have."
   def fields, do: @fields
@@ -52,14 +57,16 @@ defmodule QrCodeGenSvc.Style do
          {:ok, gradient} <- gradient(params),
          {:ok, background} <- color(params, "background", "#ffffff"),
          :ok <- one_paint(params),
-         :ok <- contrast(gradient || [color], background) do
+         :ok <- contrast(gradient || [color], background),
+         {:ok, logo} <- logo(params) do
       {:ok,
        %__MODULE__{
          shape: shape,
          eyes: eyes,
          color: if(gradient, do: "#000000", else: color),
          gradient: gradient,
-         background: background
+         background: background,
+         logo: logo
        }}
     end
   end
@@ -99,6 +106,13 @@ defmodule QrCodeGenSvc.Style do
 
       _ ->
         {:error, "style.gradient must be a list of two colours"}
+    end
+  end
+
+  defp logo(params) do
+    case Map.get(params, "logo") do
+      value when value in [nil, ""] -> {:ok, nil}
+      value -> Logo.validate(value)
     end
   end
 

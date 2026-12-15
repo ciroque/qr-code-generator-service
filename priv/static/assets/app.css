@@ -50,7 +50,35 @@ textarea, input[type="text"] {
   border-radius: 6px;
 }
 
-input:disabled { opacity: .5; }
+input:disabled, select:disabled { opacity: .5; }
+
+select, input[type="color"] {
+  display: block;
+  margin-top: .35rem;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+select { padding: .45rem .6rem; }
+input[type="color"] { width: 3.5rem; height: 2.4rem; padding: .15rem; }
+input[type="file"] { margin-top: .35rem; font: inherit; max-width: 100%; }
+
+.row { display: flex; flex-wrap: wrap; gap: 0 1.5rem; align-items: flex-end; }
+label.check { display: flex; align-items: center; gap: .4rem; }
+label.check input[type="color"] { margin-top: 0; }
+
+fieldset#style-fields:disabled { opacity: .6; }
+
+button.secondary {
+  margin-top: .35rem;
+  padding: .35rem .8rem;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--border);
+}
 
 fieldset { border: none; padding: 0; margin: 1rem 0 0; }
 legend { font-weight: 600; padding: 0; margin-bottom: .35rem; }

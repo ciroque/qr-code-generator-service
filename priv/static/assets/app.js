@@ -6,6 +6,10 @@
   "use strict";
 
   const MAX_BYTES = 1663;
+  // A logo uses the highest error correction, which holds less.
+  const MAX_BYTES_WITH_LOGO = 1273;
+  const MAX_LOGO_BYTES = 64 * 1024;
+  const LOGO_TYPES = ["image/png", "image/jpeg"];
   const encoder = new TextEncoder();
 
   const $ = (id) => document.getElementById(id);
@@ -18,17 +22,75 @@
   const result = $("result");
   const image = $("qr-image");
   const download = $("download");
+  const styleFields = $("style-fields");
+  const gradient = $("gradient");
+  const color2 = $("color2");
+  const logo = $("logo");
+  const logoClear = $("logo-clear");
 
   let objectUrl = null;
+  let logoBase64 = null;
 
   const format = () => form.elements.format.value;
 
+  const maxBytes = () => (logoBase64 ? MAX_BYTES_WITH_LOGO : MAX_BYTES);
+
   function updateForm() {
     const bytes = encoder.encode(data.value).length;
+    const max = maxBytes();
+    const svg = format() === "svg";
     count.textContent = bytes;
-    count.parentElement.classList.toggle("over", bytes > MAX_BYTES);
-    caption.disabled = format() === "png";
-    submit.disabled = data.value.trim() === "" || bytes > MAX_BYTES;
+    $("data-max").textContent = max;
+    count.parentElement.classList.toggle("over", bytes > max);
+    caption.disabled = !svg;
+    styleFields.disabled = !svg;
+    color2.disabled = !gradient.checked;
+    logoClear.hidden = logoBase64 === null;
+    submit.disabled = data.value.trim() === "" || bytes > max;
+  }
+
+  function clearLogo() {
+    logo.value = "";
+    logoBase64 = null;
+    updateForm();
+  }
+
+  // Reads the chosen file as base64, after checking its type and size here
+  // so a wrong file is refused before it is sent. The server checks again.
+  function readLogo() {
+    error.hidden = true;
+    const file = logo.files && logo.files[0];
+    if (!file) return clearLogo();
+
+    if (!LOGO_TYPES.includes(file.type)) {
+      clearLogo();
+      return showError("The logo must be a PNG or JPEG image.");
+    }
+    if (file.size > MAX_LOGO_BYTES) {
+      clearLogo();
+      return showError("The logo must be 64 KiB or smaller.");
+    }
+
+    const reader = new FileReader();
+    reader.addEventListener("load", () => {
+      // A data: URL; the base64 is everything after the comma.
+      logoBase64 = String(reader.result).split(",", 2)[1] || null;
+      updateForm();
+    });
+    reader.addEventListener("error", () => {
+      clearLogo();
+      showError("Couldn't read the logo file.");
+    });
+    reader.readAsDataURL(file);
+  }
+
+  function style() {
+    const value = (id) => $(id).value;
+    const chosen = { shape: value("shape"), eyes: value("eyes"), background: value("background") };
+    if (gradient.checked) chosen.gradient = [value("color"), value("color2")];
+    else chosen.color = value("color");
+    if (logoBase64) chosen.logo = logoBase64;
+    return chosen;
   }
 
   function showError(message) {
@@ -60,7 +122,10 @@
 
     const fmt = format();
     const body = { data: data.value, format: fmt };
-    if (fmt === "svg" && caption.value.trim() !== "") body.caption = caption.value;
+    if (fmt === "svg") {
+      if (caption.value.trim() !== "") body.caption = caption.value;
+      body.style = style();
+    }
 
     try {
       const response = await fetch("/api/qr-code", {
@@ -99,8 +164,9 @@
     } catch (_) { /* the version is a nicety */ }
   }
 
-  $("data-max").textContent = MAX_BYTES;
   form.addEventListener("submit", create);
+  logo.addEventListener("change", readLogo);
+  logoClear.addEventListener("click", clearLogo);
   form.addEventListener("input", updateForm);
   form.addEventListener("change", updateForm);
   updateForm();

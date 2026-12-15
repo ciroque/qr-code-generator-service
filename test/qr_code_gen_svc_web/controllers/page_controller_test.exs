@@ -11,6 +11,21 @@ defmodule QrCodeGenSvcWeb.PageControllerTest do
       assert body =~ ~s(<script src="/assets/app.js" defer></script>)
     end
 
+    test "offers every shape and eye style the API takes", %{conn: conn} do
+      body = conn |> get(~p"/") |> html_response(200)
+
+      [shapes] = Regex.run(~r/<select id="shape".*?<\/select>/s, body)
+      [eyes] = Regex.run(~r/<select id="eyes".*?<\/select>/s, body)
+
+      option_values =
+        &(Regex.scan(~r/value="([a-z]+)"/, &1, capture: :all_but_first) |> List.flatten())
+
+      assert option_values.(shapes) ==
+               Enum.map(QrCodeGenSvc.Render.Shape.names(), &Atom.to_string/1)
+
+      assert option_values.(eyes) == Enum.map(QrCodeGenSvc.Render.Eyes.names(), &Atom.to_string/1)
+    end
+
     test "sends a strict content security policy and browser headers", %{conn: conn} do
       conn = get(conn, ~p"/")
 
@@ -47,9 +62,13 @@ defmodule QrCodeGenSvcWeb.PageControllerTest do
       end
     end
 
-    test "the script's byte limit matches the server's" do
+    test "the script's limits match the server's" do
       script = File.read!(Application.app_dir(:qr_code_gen_svc, "priv/static/assets/app.js"))
       assert script =~ "const MAX_BYTES = #{QrCodeGenSvc.Generator.max_bytes()};"
+      assert script =~ "const MAX_BYTES_WITH_LOGO = #{QrCodeGenSvc.Generator.max_bytes(:high)};"
+
+      assert script =~
+               "const MAX_LOGO_BYTES = #{div(QrCodeGenSvc.Render.Logo.max_bytes(), 1024)} * 1024;"
     end
   end
 end

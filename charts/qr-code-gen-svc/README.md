@@ -1,0 +1,91 @@
+# qr-code-gen-svc Helm chart
+
+Deploys the QR Code Generation Service: a stateless Phoenix JSON API that
+renders QR codes as SVG. It has no database, so the chart is a Deployment,
+a Service, an optional Ingress with a cert-manager Certificate, an optional
+HorizontalPodAutoscaler and a Secret for `SECRET_KEY_BASE`.
+
+## Prerequisites
+
+- An ingress controller (the defaults assume Traefik) and cert-manager with
+  the `letsencrypt-dns` ClusterIssuer, unless you turn them off with
+  `--set ingress.enabled=false` or `--set certificate.enabled=false`.
+- DNS for `qrcgs.stochastica.xyz` pointing at the ingress.
+- An image digest from the *Build and sign image* workflow. The ghcr package
+  is public, so no pull secret is needed.
+
+## Install or upgrade
+
+```bash
+source ~/.config/devenvs/secret-key-bases.env
+
+export DIGEST=<sha256:... from a Build and sign image run>
+
+helm upgrade --install qr-code-gen-svc ./charts/qr-code-gen-svc \
+  --set image.digest="$DIGEST" \
+  --set app.secretKeyBase="$QRCGS_SECRET_KEY_BASE" \
+  -n qrcgs \
+  --create-namespace
+```
+
+Generate a secret key base once with `mix phx.gen.secret` and keep it with
+the others (`QRCGS_SECRET_KEY_BASE` above is a suggested name). The API keeps
+no sessions, so changing it later does no harm.
+
+To find the digest of the image a run pushed:
+
+```bash
+gh run list -R ciroque/qr-code-generator-service -w "Build and sign image"
+gh run view <run-id> -R ciroque/qr-code-generator-service --log | grep -m1 -oE 'sha256:[0-9a-f]{64}'
+```
+
+To roll back, `helm rollback qr-code-gen-svc -n qrcgs`, or upgrade with an earlier digest.
+
+### Managing the Secret yourself
+
+For Argo CD or another tool that renders the chart, create a Secret with the
+key `secret-key-base` and pass its name instead of the value:
+
+```bash
+kubectl -n qrcgs create secret generic qrcgs-secret-key-base \
+  --from-literal=secret-key-base="$QRCGS_SECRET_KEY_BASE"
+
+helm upgrade --install qr-code-gen-svc ./charts/qr-code-gen-svc \
+  --set image.digest="$DIGEST" \
+  --set app.existingSecret=qrcgs-secret-key-base \
+  -n qrcgs --create-namespace
+```
+
+## Values
+
+| Value | Default | |
+|---|---|---|
+| `image.digest` | *(required)* | `sha256:...` |
+| `app.secretKeyBase` | *(required unless `app.existingSecret`)* | |
+| `app.existingSecret` | `""` | Secret with key `secret-key-base` |
+| `host` | `qrcgs.stochastica.xyz` | Ingress rule, certificate and `QCGS_PHX_HOST` |
+| `replicaCount` | `2` | Ignored when autoscaling is on |
+| `autoscaling.enabled` | `false` | CPU-based, 2 to 5 pods |
+| `ingress.enabled` | `true` | Traefik, entrypoints `web,websecure` |
+| `certificate.enabled` | `true` | cert-manager, `letsencrypt-dns` ClusterIssuer |
+| `service.targetPort` | `7117` | Passed to the app as `QCGS_PORT` |
+
+## Probes
+
+The app has a route for each kind of probe, under `/api/probez`:
+`startz` (startup), `livez` (liveness) and `readyz` (readiness).
+
+## Security
+
+Pods run as the image's `app` user (UID/GID 1001) with a read-only root
+filesystem, no privilege escalation, all capabilities dropped and the
+RuntimeDefault seccomp profile. `/tmp` is an `emptyDir`, and
+`RELEASE_TMP` points there. No service account token is mounted.
+
+## Checking
+
+```bash
+kubectl -n qrcgs rollout status deployment/qr-code-gen-svc
+kubectl -n qrcgs logs -l app.kubernetes.io/instance=qr-code-gen-svc
+curl -s https://qrcgs.stochastica.xyz/api/probez/readyz
+```

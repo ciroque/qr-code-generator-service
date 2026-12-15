@@ -14,6 +14,11 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
       {:ok, svg} ->
         json(conn, %CreateResponse{qr_code: svg, format: :svg})
 
+      {:error, :too_large} ->
+        conn
+        |> put_status(:request_entity_too_large)
+        |> json(%{error: "data is longer than #{Generator.max_bytes()} bytes"})
+
       {:error, reason} ->
         Logger.warning("QR code generation failed: #{inspect(reason)}")
 

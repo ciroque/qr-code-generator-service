@@ -1,0 +1,17 @@
+The QR Code Generation Service is deploying.
+
+{{- if .Values.ingress.enabled }}
+
+  curl -s https://{{ include "qrcgs.host" . }}/api/probez/readyz
+  curl -s -X POST -H 'content-type: application/json' \
+    -d '{"data":"hello"}' https://{{ include "qrcgs.host" . }}/api/qr-code
+{{- else }}
+
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "qrcgs.fullname" . }} 8080:{{ .Values.service.port }}
+  then: curl -s http://127.0.0.1:8080/api/probez/readyz
+{{- end }}
+
+Status:
+
+  kubectl --namespace {{ .Release.Namespace }} rollout status deployment/{{ include "qrcgs.fullname" . }}
+  kubectl --namespace {{ .Release.Namespace }} logs -l app.kubernetes.io/instance={{ .Release.Name }}

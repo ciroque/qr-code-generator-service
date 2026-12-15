@@ -10,7 +10,13 @@ defmodule QrCodeGenSvc.GeneratorTest do
     end
   end
 
-  test "returns an error for data too long to encode" do
-    assert {:error, _} = Generator.generate_qr_code(String.duplicate("x", 5000))
+  test "refuses data over the size limit without encoding it" do
+    assert {:error, :too_large} =
+             Generator.generate_qr_code(String.duplicate("x", Generator.max_bytes() + 1))
+  end
+
+  test "counts bytes, not characters" do
+    # 832 two-byte characters = 1664 bytes
+    assert {:error, :too_large} = Generator.generate_qr_code(String.duplicate("é", 832))
   end
 end

@@ -10,6 +10,14 @@ defmodule QrCodeGenSvc.GeneratorTest do
     end
   end
 
+  test "renders a PNG when asked" do
+    assert {:ok, <<0x89, "PNG", _::binary>>} = Generator.generate_qr_code("hello", :png)
+  end
+
+  test "renders an SVG by default" do
+    assert {:ok, "<svg" <> _} = Generator.generate_qr_code("hello")
+  end
+
   test "refuses data over the size limit without encoding it" do
     assert {:error, :too_large} =
              Generator.generate_qr_code(String.duplicate("x", Generator.max_bytes() + 1))

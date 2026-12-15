@@ -6,7 +6,7 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
 
     * `image/png` or `image/svg+xml`: the image itself is the body.
     * anything else (`application/json`, `*/*`, none): JSON,
-      `{"format": "svg" | "png", "qr_code": ...}`. SVG is the markup; PNG is
+      `{"format": "svg" | "png", "qr_code": ..., "version": ...}`. SVG is the markup; PNG is
       base64-encoded. The optional `format` field in the request picks
       which, and defaults to `"svg"`.
 
@@ -23,7 +23,7 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
 
   @content_types %{svg: "image/svg+xml", png: "image/png"}
 
-  def index(conn, _params), do: json(conn, %{status: :ok})
+  def index(conn, _params), do: json(conn, %{status: :ok, version: QrCodeGenSvc.version()})
 
   def create(conn, %{"data" => data} = params) when data not in [nil, ""] do
     # The response varies with Accept, so caches must key on it.
@@ -103,10 +103,15 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
   end
 
   defp send_image(conn, :json, :svg, svg),
-    do: json(conn, %CreateResponse{qr_code: svg, format: :svg})
+    do: json(conn, %CreateResponse{qr_code: svg, format: :svg, version: QrCodeGenSvc.version()})
 
   defp send_image(conn, :json, :png, png),
-    do: json(conn, %CreateResponse{qr_code: Base.encode64(png), format: :png})
+    do:
+      json(conn, %CreateResponse{
+        qr_code: Base.encode64(png),
+        format: :png,
+        version: QrCodeGenSvc.version()
+      })
 
   defp error(conn, status, message) do
     conn

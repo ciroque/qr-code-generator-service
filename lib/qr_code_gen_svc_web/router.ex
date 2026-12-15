@@ -4,6 +4,7 @@ defmodule QrCodeGenSvcWeb.Router do
   pipeline :api do
     # json first: it is what */* and a missing Accept header get.
     plug :accepts, ["json", "png", "svg"]
+    plug QrCodeGenSvcWeb.Plugs.VersionHeader
   end
 
   scope "/api", QrCodeGenSvcWeb do

@@ -6,7 +6,7 @@ defmodule QrCodeGenSvc.Generator do
   `QrCodeGenSvc.Render.Svg` and `QrCodeGenSvc.Render.Png`.
   """
 
-  alias QrCodeGenSvc.{Caption, Encoder}
+  alias QrCodeGenSvc.{Caption, Encoder, Style}
   alias QrCodeGenSvc.Render.{Png, Svg}
 
   # The most a version 40 QR code holds in byte mode at each level of error
@@ -36,14 +36,17 @@ defmodule QrCodeGenSvc.Generator do
 
     * `:caption` - a line of text to print under the code (SVG only),
       already checked with `QrCodeGenSvc.Caption.validate/1`.
+    * `:style` - a `QrCodeGenSvc.Style`, already checked with
+      `QrCodeGenSvc.Style.validate/1`. Anything but the default needs SVG.
 
-  Errors: `{:too_large, max_bytes}`, `:caption_needs_svg`, or the
-  encoder's own error.
+  Errors: `{:too_large, max_bytes}`, `:caption_needs_svg`,
+  `:style_needs_svg`, or the encoder's own error.
   """
   @spec generate_qr_code(term(), format(), keyword()) :: {:ok, binary()} | {:error, term()}
   def generate_qr_code(data, format \\ :svg, opts \\ []) when format in @formats do
     string_data = convert_to_string(data)
     caption = Keyword.get(opts, :caption)
+    style = Keyword.get(opts, :style) || %Style{}
     max = max_bytes(@level)
 
     cond do
@@ -53,15 +56,18 @@ defmodule QrCodeGenSvc.Generator do
       caption != nil and format != :svg ->
         {:error, :caption_needs_svg}
 
+      not Style.default?(style) and format != :svg ->
+        {:error, :style_needs_svg}
+
       true ->
         with {:ok, matrix} <- Encoder.encode(string_data, @level) do
-          matrix |> draw(format) |> add_caption(caption)
+          matrix |> draw(format, style) |> add_caption(caption)
         end
     end
   end
 
-  defp draw(matrix, :svg), do: Svg.render(matrix)
-  defp draw(matrix, :png), do: Png.render(matrix)
+  defp draw(matrix, :svg, style), do: Svg.render(matrix, style)
+  defp draw(matrix, :png, _style), do: Png.render(matrix)
 
   defp add_caption(image, nil), do: {:ok, image}
   defp add_caption(svg, caption), do: Caption.add(svg, caption)

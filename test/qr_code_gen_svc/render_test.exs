@@ -1,7 +1,8 @@
 defmodule QrCodeGenSvc.RenderTest do
   use ExUnit.Case, async: true
 
-  alias QrCodeGenSvc.{Encoder, Scanner}
+  alias QrCodeGenSvc.{Encoder, Matrix, Scanner, Style}
+  alias QrCodeGenSvc.Render.{Path, Shape}
   alias QrCodeGenSvc.Render.{Png, Svg}
 
   setup do
@@ -23,6 +24,51 @@ defmodule QrCodeGenSvc.RenderTest do
     end
   end
 
+  describe "shapes" do
+    test "every shape is a strategy implementing Render.Shape" do
+      for name <- Shape.names() do
+        module = Shape.module(name)
+        assert Code.ensure_loaded?(module)
+
+        assert QrCodeGenSvc.Render.Shape in Keyword.get(
+                 module.__info__(:attributes),
+                 :behaviour,
+                 []
+               )
+      end
+    end
+
+    test "connected rounds only the corners with no dark neighbour" do
+      # A horizontal pair: the left module rounds its left corners, the
+      # right one its right corners, and they join flat in the middle.
+      dark? = fn x, y -> y == 0 and x in [0, 1] end
+      path = IO.iodata_to_binary(Shape.module(:connected).path([{0, 0}, {1, 0}], dark?))
+
+      assert path ==
+               IO.iodata_to_binary([
+                 Path.rect(0, 0, 1, 1, {0.5, 0, 0, 0.5}),
+                 Path.rect(1, 0, 1, 1, {0, 0.5, 0.5, 0})
+               ])
+    end
+
+    test "a lone connected module is a circle-like round square" do
+      path =
+        IO.iodata_to_binary(
+          Shape.module(:connected).path([{3, 3}], fn x, y -> {x, y} == {3, 3} end)
+        )
+
+      assert path == IO.iodata_to_binary(Path.rounded_rect(3, 3, 1, 1, 0.5))
+    end
+
+    test "finder patterns stay square whatever the shape", %{matrix: matrix} do
+      svg = Svg.render(matrix, %Style{shape: :dots})
+      # The top-left finder's corner module is drawn as a unit square.
+      assert svg =~ "M0 0h1v1h-1Z"
+      refute svg =~ ~r/M0\.05 0\.5a/
+      assert Matrix.in_finder?(matrix, 0, 0)
+    end
+  end
+
   describe "PNG" do
     test "is a greyscale image the same size as the SVG", %{matrix: matrix} do
       pixels = (matrix.size + 8) * 10
@@ -34,6 +80,16 @@ defmodule QrCodeGenSvc.RenderTest do
 
   describe "scanning" do
     @describetag :scan
+
+    for shape <- Shape.names() do
+      test "#{shape} modules scan, short and long" do
+        for data <- ["hello", String.duplicate("long data ", 150)] do
+          {:ok, matrix} = Encoder.encode(data, :quartile)
+          svg = Svg.render(matrix, %Style{shape: unquote(shape)})
+          assert Scanner.decode(svg) == {:ok, data}
+        end
+      end
+    end
 
     for data <- ["hello", "https://example.com/a?b=c&d=e", String.duplicate("long data ", 150)] do
       test "the SVG and PNG decode to #{inspect(String.slice(data, 0, 20))}" do

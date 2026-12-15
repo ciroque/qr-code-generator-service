@@ -10,14 +10,16 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
       base64-encoded. The optional `format` field in the request picks
       which, and defaults to `"svg"`.
 
-  A request may give both, as long as they agree. Errors are always JSON.
+  A request may give both, as long as they agree. An optional `caption`
+  prints a line of text under the code, for SVG output only. Errors are
+  always JSON.
   """
 
   use QrCodeGenSvcWeb, :controller
 
   require Logger
 
-  alias QrCodeGenSvc.{CreateResponse, Generator}
+  alias QrCodeGenSvc.{Caption, CreateResponse, Generator}
 
   @content_types %{svg: "image/svg+xml", png: "image/png"}
 
@@ -29,7 +31,8 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
 
     with {:ok, requested} <- requested_format(params),
          {:ok, response, format} <- response_format(conn, requested),
-         {:ok, image} <- Generator.generate_qr_code(data, format) do
+         {:ok, caption} <- caption(params),
+         {:ok, image} <- Generator.generate_qr_code(data, format, caption: caption) do
       send_image(conn, response, format, image)
     else
       {:error, :too_large} ->
@@ -41,6 +44,9 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
 
       {:error, {:bad_request, message}} ->
         error(conn, :bad_request, message)
+
+      {:error, :caption_needs_svg} ->
+        error(conn, :bad_request, "caption is only available for SVG output")
 
       {:error, reason} ->
         Logger.warning("QR code generation failed: #{inspect(reason)}")
@@ -61,6 +67,13 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
   end
 
   defp requested_format(_params), do: {:ok, nil}
+
+  defp caption(params) do
+    case Caption.validate(Map.get(params, "caption")) do
+      {:ok, caption} -> {:ok, caption}
+      {:error, message} -> {:error, {:bad_request, message}}
+    end
+  end
 
   # The router's accepts plug has already picked json, png or svg from
   # the Accept header (json when it says */* or nothing).

@@ -40,7 +40,6 @@ defmodule QrCodeGenSvc.MixProject do
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.4"},
       {:phoenix, "~> 1.8"},
-      {:phoenix_live_dashboard, "~> 0.9"},
       {:qr_code, "~> 3.2"},
       {:telemetry_metrics, "~> 1.1"},
       {:telemetry_poller, "~> 1.3"}

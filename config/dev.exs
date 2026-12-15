@@ -39,9 +39,6 @@ config :qr_code_gen_svc, QrCodeGenSvcWeb.Endpoint,
 # configured to run both http and https servers on
 # different ports.
 
-# Enable dev routes for the LiveDashboard
-config :qr_code_gen_svc, dev_routes: true
-
 # Do not include metadata nor timestamps in development logs
 config :logger, :console, format: "[$level] $message\n"
 

@@ -18,8 +18,7 @@ config :qr_code_gen_svc, QrCodeGenSvcWeb.Endpoint,
     formats: [json: QrCodeGenSvcWeb.ErrorJSON],
     layout: false
   ],
-  pubsub_server: QrCodeGenSvc.PubSub,
-  live_view: [signing_salt: "BJBEcGNU"]
+  pubsub_server: QrCodeGenSvc.PubSub
 
 # Configures Elixir's Logger
 config :logger, :console,

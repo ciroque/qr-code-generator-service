@@ -56,6 +56,11 @@ spec:
             # The root filesystem is read-only; the release scripts write here.
             - name: RELEASE_TMP
               value: /tmp
+            # No Erlang distribution: the cookie is baked into the public
+            # image, so a listening node would accept any pod in the cluster
+            # as a remote shell. The pods don't cluster, so nothing needs it.
+            - name: RELEASE_DISTRIBUTION
+              value: none
           ports:
             - name: http
               containerPort: {{ .Values.service.targetPort }}

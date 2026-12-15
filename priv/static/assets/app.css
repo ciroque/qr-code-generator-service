@@ -70,8 +70,6 @@ input[type="file"] { margin-top: .35rem; font: inherit; max-width: 100%; }
 label.check { display: flex; align-items: center; gap: .4rem; }
 label.check input[type="color"] { margin-top: 0; }
 
-fieldset#style-fields:disabled { opacity: .6; }
-
 button.secondary {
   margin-top: .35rem;
   padding: .35rem .8rem;

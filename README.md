@@ -1,8 +1,20 @@
 # QR Code Generation Service
 
-A stateless Phoenix JSON API that turns data into QR codes, as SVG or PNG.
-Deployed at `https://qrcgs.stochastica.xyz` with the Helm chart in
+A stateless Phoenix JSON API that turns data into QR codes, as SVG or PNG,
+with a web form for using it from a browser. Deployed at
+`https://qrcgs.stochastica.xyz` with the Helm chart in
 [`charts/qr-code-gen-svc`](charts/qr-code-gen-svc/README.md).
+
+## Web form
+
+`https://qrcgs.stochastica.xyz/` is a form for the API: enter text or a
+link, an optional caption and SVG or PNG, and it shows the QR code with a
+Download button. It's a static page (`priv/static/index.html` and
+`priv/static/assets/`) whose script calls `POST /api/qr-code` on the same
+origin, so it needs no CORS. It's served with a strict
+Content-Security-Policy: no inline script or style, and the image is shown
+from a `blob:` URL in an `<img>`, where an SVG can't run scripts. The rate
+limit applies to it like any other client.
 
 ## API
 
@@ -97,7 +109,7 @@ prerelease. See the chart's README to deploy one.
 
 ```bash
 mix setup          # fetch dependencies
-mix phx.server     # http://localhost:4000
+mix phx.server     # http://localhost:4000 (the form is at /)
 mix test
 mix credo --all
 mix dialyzer

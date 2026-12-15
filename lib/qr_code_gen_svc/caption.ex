@@ -54,16 +54,23 @@ defmodule QrCodeGenSvc.Caption do
 
   def validate(_caption), do: {:error, "caption must be a string"}
 
-  @doc "Wraps `svg` in a taller SVG with `text` centred underneath it."
-  @spec add(binary(), String.t()) :: {:ok, binary()} | {:error, :unexpected_svg}
-  def add(svg, text) do
+  @doc """
+  Wraps `svg` in a taller SVG with `text` centred underneath it.
+
+  Options: `:color` for the text and `:background` for the band behind
+  it, both `#rrggbb`; black on white by default.
+  """
+  @spec add(binary(), String.t(), keyword()) :: {:ok, binary()} | {:error, :unexpected_svg}
+  def add(svg, text, opts \\ []) do
     case Regex.run(~r/\A<svg width="(\d+)" height="(\d+)"/, svg, capture: :all_but_first) do
-      [w, h] -> {:ok, wrap(svg, String.to_integer(w), String.to_integer(h), text)}
+      [w, h] -> {:ok, wrap(svg, String.to_integer(w), String.to_integer(h), text, opts)}
       nil -> {:error, :unexpected_svg}
     end
   end
 
-  defp wrap(svg, width, height, text) do
+  defp wrap(svg, width, height, text, opts) do
+    color = Keyword.get(opts, :color, "#000000")
+    background = Keyword.get(opts, :background, "#ffffff")
     available = width * 0.9
     lines = layout(text, available, width * @readable)
     longest = lines |> Enum.map(&String.length/1) |> Enum.max()
@@ -86,15 +93,15 @@ defmodule QrCodeGenSvc.Caption do
       |> Enum.with_index()
       |> Enum.map(fn {line, i} ->
         y = Float.round(height + font_size / 2 + line_height * (i + 0.5), 1)
-        text_element(line, width / 2, y, font_size, available)
+        text_element(line, width / 2, y, font_size, available, color)
       end)
 
     ~s(<svg xmlns="http://www.w3.org/2000/svg" width="#{width}" height="#{total}" viewBox="0 0 #{width} #{total}">) <>
-      ~s(<rect width="100%" height="100%" fill="#ffffff"/>) <>
+      ~s(<rect width="100%" height="100%" fill="#{background}"/>) <>
       svg <> Enum.join(texts) <> "</svg>"
   end
 
-  defp text_element(line, x, y, font_size, available) do
+  defp text_element(line, x, y, font_size, available, color) do
     # At the 8px floor a long line could still be too wide: make the
     # renderer squeeze it into the available width instead of clipping it.
     fit =
@@ -103,7 +110,7 @@ defmodule QrCodeGenSvc.Caption do
         else: ""
 
     ~s(<text x="#{x}" y="#{y}" font-family="sans-serif" font-size="#{font_size}") <>
-      ~s( fill="#000000" text-anchor="middle" dominant-baseline="central"#{fit}>) <>
+      ~s( fill="#{color}" text-anchor="middle" dominant-baseline="central"#{fit}>) <>
       escape(line) <> "</text>"
   end
 

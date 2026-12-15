@@ -33,4 +33,11 @@ defmodule QrCodeGenSvc.GeneratorTest do
     assert {:error, :style_needs_svg} = Generator.generate_qr_code("hello", :png, style: style)
     assert {:ok, "<svg" <> _} = Generator.generate_qr_code("hello", :svg, style: style)
   end
+
+  test "a caption takes the style's colours, the first of a gradient" do
+    style = %QrCodeGenSvc.Style{gradient: ["#1a237e", "#880e4f"], background: "#fff8e1"}
+    assert {:ok, svg} = Generator.generate_qr_code("hello", :svg, caption: "Hi", style: style)
+    assert svg =~ ~s( fill="#1a237e" text-anchor)
+    assert svg =~ ~s(<rect width="100%" height="100%" fill="#fff8e1"/>)
+  end
 end

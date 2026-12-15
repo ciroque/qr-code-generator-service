@@ -7,10 +7,11 @@ defmodule QrCodeGenSvc.Render.Svg do
   are one `<path>`, so even a large code stays compact. `style.shape` picks
   the `QrCodeGenSvc.Render.Shape` strategy for the data modules, and
   `style.eyes` how `QrCodeGenSvc.Render.Eyes` draws the finder patterns.
+  `QrCodeGenSvc.Render.Fill` paints both, on `style.background`.
   """
 
   alias QrCodeGenSvc.{Matrix, Style}
-  alias QrCodeGenSvc.Render.{Eyes, Shape}
+  alias QrCodeGenSvc.Render.{Eyes, Fill, Shape}
 
   @scale 10
   @quiet_zone 4
@@ -28,8 +29,9 @@ defmodule QrCodeGenSvc.Render.Svg do
     IO.iodata_to_binary([
       ~s|<svg width="#{pixels}" height="#{pixels}" viewBox="0 0 #{total} #{total}" |,
       ~s|xmlns="http://www.w3.org/2000/svg">|,
-      ~s|<rect width="#{total}" height="#{total}" fill="#ffffff"/>|,
-      ~s|<g transform="translate(#{@quiet_zone} #{@quiet_zone})" fill="#000000">|,
+      Fill.defs(style, size),
+      ~s|<rect width="#{total}" height="#{total}" fill="#{style.background}"/>|,
+      ~s|<g transform="translate(#{@quiet_zone} #{@quiet_zone})" fill="#{Fill.paint(style)}">|,
       ~s|<path d="|,
       Shape.module(style.shape).path(data, dark?),
       ~s|"/><path fill-rule="evenodd" d="|,

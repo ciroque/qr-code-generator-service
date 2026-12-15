@@ -93,6 +93,26 @@ defmodule QrCodeGenSvc.RenderTest do
     end
   end
 
+  describe "colours" do
+    test "paint the modules, eyes and background", %{matrix: matrix} do
+      svg = Svg.render(matrix, %Style{color: "#1a237e", background: "#fff8e1"})
+
+      assert svg =~ ~s(fill="#fff8e1")
+      assert svg =~ ~s(fill="#1a237e")
+      refute svg =~ "<defs>"
+    end
+
+    test "a gradient is one definition shared by modules and eyes", %{matrix: matrix} do
+      svg = Svg.render(matrix, %Style{gradient: ["#1a237e", "#880e4f"]})
+
+      assert svg =~
+               ~s(<linearGradient id="qrcgs-fill-1a237e-880e4f" gradientUnits="userSpaceOnUse")
+
+      assert svg =~ ~s(x2="#{matrix.size}" y2="#{matrix.size}")
+      assert svg =~ ~s|fill="url(#qrcgs-fill-1a237e-880e4f)"|
+    end
+  end
+
   describe "PNG" do
     test "is a greyscale image the same size as the SVG", %{matrix: matrix} do
       pixels = (matrix.size + 8) * 10
@@ -112,6 +132,24 @@ defmodule QrCodeGenSvc.RenderTest do
           svg = Svg.render(matrix, %Style{shape: shape, eyes: unquote(eyes)})
           assert {shape, Scanner.decode(svg)} == {shape, {:ok, data}}
         end
+      end
+    end
+
+    test "colours and gradients scan" do
+      data = "https://example.com/colours"
+      {:ok, matrix} = Encoder.encode(data, :quartile)
+
+      for style <- [
+            %Style{color: "#1a237e", background: "#fff8e1"},
+            %Style{gradient: ["#1a237e", "#880e4f"], shape: :connected, eyes: :rounded},
+            %Style{
+              gradient: ["#004d40", "#4a148c"],
+              background: "#e0f7fa",
+              shape: :dots,
+              eyes: :circle
+            }
+          ] do
+        assert {style, Scanner.decode(Svg.render(matrix, style))} == {style, {:ok, data}}
       end
     end
 

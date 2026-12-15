@@ -37,6 +37,16 @@ defmodule QrCodeGenSvc.CaptionTest do
       assert out =~ ">Scan me</text></svg>"
     end
 
+    test "is black on white by default, and takes the code's colours" do
+      assert {:ok, out} = Caption.add(@svg, "Scan me")
+      assert out =~ ~s(<rect width="100%" height="100%" fill="#ffffff"/>)
+      assert out =~ ~s( fill="#000000" text-anchor)
+
+      assert {:ok, out} = Caption.add(@svg, "Scan me", color: "#1a237e", background: "#fff8e1")
+      assert out =~ ~s(<rect width="100%" height="100%" fill="#fff8e1"/>)
+      assert out =~ ~s( fill="#1a237e" text-anchor)
+    end
+
     test "escapes markup in the caption" do
       assert {:ok, out} = Caption.add(@svg, ~s{<script>alert("x")</script> & 'y'})
 

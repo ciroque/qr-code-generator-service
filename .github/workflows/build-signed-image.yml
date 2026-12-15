@@ -1,7 +1,8 @@
 # Builds, pushes, signs and scans the image for every commit that lands on
-# main. Running on push (not on a pull request's close) means an unmerged
-# PR never publishes an image, and merged PRs from forks still run with the
-# base repository's token and OIDC identity.
+# main, and for every release (the Release workflow calls this one on a
+# version tag). Running on push (not on a pull request's close) means an
+# unmerged PR never publishes an image, and merged PRs from forks still run
+# with the base repository's token and OIDC identity.
 
 name: Build and sign image
 
@@ -10,6 +11,11 @@ on:
     branches:
       - "main"
   workflow_dispatch:
+  workflow_call:
+    outputs:
+      digest:
+        description: The pushed image's digest (sha256:...)
+        value: ${{ jobs.build_and_sign_image.outputs.digest }}
 
 env:
   REGISTRY: ghcr.io
@@ -19,6 +25,8 @@ jobs:
   build_and_sign_image:
     name: Build and sign image
     runs-on: ubuntu-24.04
+    outputs:
+      digest: ${{ steps.docker-build-and-push.outputs.digest }}
     permissions:
       contents: read
       packages: write
@@ -47,9 +55,13 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # latest and the run number only for main; a version tag adds
+          # 1.2.3 and 1.2 (just 1.2.3-rc.1 for a prerelease).
           tags: |
-            type=raw,value=latest
-            type=raw,value=${{ github.run_number }}
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ github.run_number }},enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
             type=sha
 
       - name: Build and push Docker image

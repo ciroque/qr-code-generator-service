@@ -1,7 +1,7 @@
 # qr-code-gen-svc Helm chart
 
 Deploys the QR Code Generation Service: a stateless Phoenix JSON API that
-renders QR codes as SVG. It has no database, so the chart is a Deployment,
+renders QR codes as SVG or PNG, with a web form at `/`. It has no database, so the chart is a Deployment,
 a Service, an optional Ingress with a cert-manager Certificate, an optional
 HorizontalPodAutoscaler and a Secret for `SECRET_KEY_BASE`.
 

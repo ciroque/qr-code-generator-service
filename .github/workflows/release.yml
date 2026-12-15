@@ -1,0 +1,170 @@
+# Publishes a release when a version tag is pushed:
+#
+#   mix qrcgs.version minor        # in a PR; merge it, then:
+#   git tag -a v0.3.0 -m "qr-code-gen-svc 0.3.0" && git push origin v0.3.0
+#
+# 1. version: the tag must be on main, and must match mix.exs `version`
+#    and Chart.yaml `version` and `appVersion`.
+# 2. tests, credo, dialyzer: the CI workflows, in full.
+# 3. image: the Build and sign image workflow pushes, signs and scans the
+#    image tagged `0.3.0`, `0.3` and the commit SHA (only `0.3.0-rc.1` and
+#    the SHA for a prerelease).
+# 4. release: a GitHub Release with generated notes, the image digest and
+#    the Helm chart packaged with that digest, so
+#    `helm upgrade qr-code-gen-svc qr-code-gen-svc-0.3.0.tgz ...` deploys
+#    exactly this image.
+#
+# Nothing is published unless the version check and CI pass. A tag with a
+# suffix (v0.3.0-rc.1) makes a prerelease. Adapted from cluebert's.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Check version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag against main, mix.exs and Chart.yaml
+        id: check
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#v}
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$TAG is not a version tag such as v1.2.3 or v1.2.3-rc.1."
+            exit 1
+          fi
+
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$TAG is not on main. Tag a commit that has been merged into main."
+            exit 1
+          fi
+
+          mix_version=$(sed -n 's/^ *version: "\(.*\)",$/\1/p' mix.exs)
+          chart_version=$(sed -n 's/^version: *//p' charts/qr-code-gen-svc/Chart.yaml)
+          app_version=$(sed -n 's/^appVersion: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' charts/qr-code-gen-svc/Chart.yaml)
+          for pair in "mix.exs version:$mix_version" "Chart.yaml version:$chart_version" "Chart.yaml appVersion:$app_version"; do
+            if [ "${pair##*:}" != "$version" ]; then
+              echo "::error::$TAG needs ${pair%%:*} $version, but it is ${pair##*:}. Bump the version in a PR (mix qrcgs.version $version), merge it, then tag."
+              exit 1
+            fi
+          done
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ $version == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  tests:
+    name: Tests
+    needs: version
+    uses: ./.github/workflows/build-test.yml
+
+  credo:
+    name: Credo
+    needs: version
+    uses: ./.github/workflows/build-credo.yml
+
+  dialyzer:
+    name: Dialyzer
+    needs: version
+    uses: ./.github/workflows/build-dialyzer.yml
+
+  image:
+    name: Image
+    needs: [version, tests, credo, dialyzer]
+    uses: ./.github/workflows/build-signed-image.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      security-events: write
+
+  release:
+    name: Publish release
+    needs: [version, image]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.version.outputs.version }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+      DIGEST: ${{ needs.image.outputs.digest }}
+      IMAGE: ghcr.io/${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+
+      - name: Package the chart with this release's image digest
+        run: |
+          test -n "$DIGEST"
+          sed -i "s|^  digest: \"\"$|  digest: \"$DIGEST\"|" charts/qr-code-gen-svc/values.yaml
+          grep -q "^  digest: \"$DIGEST\"$" charts/qr-code-gen-svc/values.yaml
+          mkdir -p dist
+          helm package charts/qr-code-gen-svc --destination dist
+          test -f "dist/qr-code-gen-svc-$VERSION.tgz"
+
+      - name: Write the release notes
+        run: |
+          cat > notes.md <<EOF
+          ## Image
+
+          \`$IMAGE@$DIGEST\`
+
+          Tagged \`$VERSION\` and \`sha-${GITHUB_SHA::7}\`.
+
+          ## Deploy
+
+          \`qr-code-gen-svc-$VERSION.tgz\` below is the Helm chart with this
+          image's digest already set, so no \`image.digest\` is needed:
+
+          \`\`\`bash
+          source ~/.config/devenvs/secret-key-bases.env
+          gh release download $TAG -R $GITHUB_REPOSITORY -p 'qr-code-gen-svc-*.tgz'
+          helm upgrade --install qr-code-gen-svc ./qr-code-gen-svc-$VERSION.tgz \\
+            --set app.secretKeyBase="\$QRCGS_SECRET_KEY_BASE" \\
+            -n qrcgs --create-namespace
+          \`\`\`
+
+          Don't use \`--reuse-values\` here: it would carry over an
+          \`image.digest\` set by an earlier \`--set\`, replacing this release's.
+
+          EOF
+          cat notes.md
+
+      - name: Create the GitHub Release
+        run: |
+          gh release create "$TAG" "dist/qr-code-gen-svc-$VERSION.tgz" \
+            --verify-tag \
+            --title "qr-code-gen-svc $VERSION" \
+            --notes "$(cat notes.md)" \
+            --generate-notes \
+            --prerelease="$PRERELEASE"

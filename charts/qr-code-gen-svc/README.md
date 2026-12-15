@@ -67,6 +67,7 @@ helm upgrade --install qr-code-gen-svc ./charts/qr-code-gen-svc \
 | `replicaCount` | `2` | Ignored when autoscaling is on |
 | `autoscaling.enabled` | `false` | CPU-based, 2 to 5 pods |
 | `ingress.enabled` | `true` | Traefik, entrypoints `web,websecure` |
+| `ingress.redirectToHttps` | `true` | Traefik Middleware that redirects `http://` to `https://` |
 | `certificate.enabled` | `true` | cert-manager, `letsencrypt-dns` ClusterIssuer |
 | `service.targetPort` | `7117` | Passed to the app as `QCGS_PORT` |
 
@@ -81,6 +82,15 @@ Pods run as the image's `app` user (UID/GID 1001) with a read-only root
 filesystem, no privilege escalation, all capabilities dropped and the
 RuntimeDefault seccomp profile. `/tmp` is an `emptyDir`, and
 `RELEASE_TMP` points there. No service account token is mounted.
+
+Erlang distribution is off (`RELEASE_DISTRIBUTION=none`): the release cookie
+is baked into the public image, so a listening node would give a remote shell
+to any pod that can reach it. The pods never cluster. As a result,
+`bin/qr_code_gen_svc remote`, `rpc` and `pid` don't work in the pods; use
+`kubectl logs` and the probe routes instead.
+
+Plain-HTTP requests are redirected to HTTPS by a Traefik Middleware, since
+the cluster's `web` entrypoint doesn't redirect on its own.
 
 ## Checking
 

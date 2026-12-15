@@ -62,6 +62,10 @@ ingress:
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
   tlsSecretName: qrcgs-tls
+  # The cluster's Traefik doesn't redirect its web entrypoint, so without
+  # this the API is also served over plain HTTP on port 80. Creates a
+  # Traefik Middleware (traefik.io/v1alpha1) and attaches it to the router.
+  redirectToHttps: true
 
 certificate:
   enabled: true

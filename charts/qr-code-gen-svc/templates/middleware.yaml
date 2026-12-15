@@ -1,0 +1,14 @@
+{{- if and .Values.ingress.enabled .Values.ingress.redirectToHttps }}
+# Sends plain-HTTP requests on Traefik's web entrypoint to HTTPS. Requests
+# that are already HTTPS pass through untouched.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "qrcgs.fullname" . }}-https-redirect
+  labels:
+    {{- include "qrcgs.labels" . | nindent 4 }}
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+{{- end }}

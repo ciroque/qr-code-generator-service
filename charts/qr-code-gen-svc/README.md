@@ -84,8 +84,26 @@ helm upgrade --install qr-code-gen-svc ./charts/qr-code-gen-svc \
 | `autoscaling.enabled` | `false` | CPU-based, 2 to 5 pods |
 | `ingress.enabled` | `true` | Traefik, entrypoints `web,websecure` |
 | `ingress.redirectToHttps` | `true` | Traefik Middleware that redirects `http://` to `https://` |
+| `rateLimit.enabled` | `true` | Traefik rate limit on `POST /api/qr-code`, per client IP |
+| `rateLimit.average` / `period` / `burst` | `3` / `1m` / `3` | 3 at once, then refilled at 3 a minute |
 | `certificate.enabled` | `true` | cert-manager, `letsencrypt-dns` ClusterIssuer |
 | `service.targetPort` | `7117` | Passed to the app as `QCGS_PORT` |
+
+## Rate limiting
+
+Creating QR codes (`POST /api/qr-code`) is limited per client IP by a
+Traefik `RateLimit` Middleware: a token bucket of `burst` (3) requests,
+refilled at `average` per `period` (3 a minute). Over the limit, Traefik
+answers `429 Too Many Requests` itself, without reaching the app. The
+middleware sits on its own `IngressRoute` that matches only
+`POST /api/qr-code`, so the page, its assets, `GET /api/qr-code` and the
+probes aren't counted.
+
+Traefik is the only place requests are counted. It runs one replica on
+this cluster, so the limit holds across all of the service's pods. It
+keys on the connection's source IP, which is the real client because the
+Traefik Service uses `externalTrafficPolicy: Local`. Requests made from
+inside the cluster go straight to the Service and aren't limited.
 
 ## Probes
 

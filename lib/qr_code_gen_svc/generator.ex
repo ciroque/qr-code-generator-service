@@ -39,6 +39,8 @@ defmodule QrCodeGenSvc.Generator do
 
     * `:caption` - a line of text to print under the code, already
       checked with `QrCodeGenSvc.Caption.validate/1`.
+    * `:font` - the `QrCodeGenSvc.Font` to print the caption in, already
+      checked with `QrCodeGenSvc.Font.validate/1`; the default if `nil`.
     * `:style` - a `QrCodeGenSvc.Style`, already checked with
       `QrCodeGenSvc.Style.validate/1`.
 
@@ -49,12 +51,13 @@ defmodule QrCodeGenSvc.Generator do
   def generate_qr_code(data, format \\ :svg, opts \\ []) when format in @formats do
     string_data = convert_to_string(data)
     caption = Keyword.get(opts, :caption)
+    font = Keyword.get(opts, :font)
     style = Keyword.get(opts, :style) || %Style{}
     level = level(style)
 
     with :ok <- fits(string_data, level),
          {:ok, matrix} <- Encoder.encode(string_data, level),
-         {:ok, svg} <- matrix |> Svg.render(style) |> add_caption(caption, style) do
+         {:ok, svg} <- matrix |> Svg.render(style) |> add_caption(caption, style, font) do
       to_format(svg, format)
     end
   end
@@ -72,10 +75,15 @@ defmodule QrCodeGenSvc.Generator do
   defp to_format(svg, :svg), do: {:ok, svg}
   defp to_format(svg, :png), do: Png.render(svg)
 
-  defp add_caption(image, nil, _style), do: {:ok, image}
+  defp add_caption(image, nil, _style, _font), do: {:ok, image}
 
-  defp add_caption(svg, caption, style),
-    do: Caption.add(svg, caption, color: Fill.solid(style), background: style.background)
+  defp add_caption(svg, caption, style, font),
+    do:
+      Caption.add(svg, caption,
+        color: Fill.solid(style),
+        background: style.background,
+        font: font
+      )
 
   # Helper function to convert various data types to strings
   defp convert_to_string(data) when is_binary(data), do: data

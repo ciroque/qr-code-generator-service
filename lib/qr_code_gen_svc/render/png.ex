@@ -4,8 +4,9 @@ defmodule QrCodeGenSvc.Render.Png do
   so PNG output has every style, the logo and the caption, pixel for pixel
   the size of the SVG.
 
-  Text is drawn with the bundled DejaVu Sans (`priv/fonts`), never system
-  fonts: the runtime image has none, and a caption would otherwise vanish.
+  Text is drawn with the fonts bundled in `priv/fonts` (see
+  `QrCodeGenSvc.Font`), never system fonts: the runtime image has none, and
+  a caption would otherwise vanish. Generic families all map to DejaVu Sans.
   The font database is built once and kept in `:persistent_term`.
 
   resvg reads any file an `href` names, by relative or absolute path. Our
@@ -13,7 +14,8 @@ defmodule QrCodeGenSvc.Render.Png do
   checked before every render, so a renderer bug can't become a file read.
   """
 
-  @font "DejaVuSans.ttf"
+  alias QrCodeGenSvc.Font
+
   @fontdb_key {__MODULE__, :fontdb}
 
   # The only references our SVG may contain: an inline PNG or JPEG.
@@ -39,14 +41,18 @@ defmodule QrCodeGenSvc.Render.Png do
   defp fontdb do
     case :persistent_term.get(@fontdb_key, nil) do
       nil ->
+        fallback = Font.default().family
+
         {:ok, db} =
           Resvg.init_fontdb(
-            font_files: [Path.join(fonts_dir(), @font)],
+            font_files: Enum.map(Font.all(), &Path.join(fonts_dir(), &1.file)),
             skip_system_fonts: true,
-            font_family: "DejaVu Sans",
-            sans_serif_family: "DejaVu Sans",
-            serif_family: "DejaVu Sans",
-            monospace_family: "DejaVu Sans"
+            font_family: fallback,
+            sans_serif_family: fallback,
+            serif_family: fallback,
+            monospace_family: fallback,
+            cursive_family: fallback,
+            fantasy_family: fallback
           )
 
         :persistent_term.put(@fontdb_key, db)

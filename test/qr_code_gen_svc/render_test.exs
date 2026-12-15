@@ -207,6 +207,20 @@ defmodule QrCodeGenSvc.RenderTest do
       assert Scanner.ink_below(with_caption, Scanner.height(without)) > 0.01
     end
 
+    test "every font draws its caption, and the code still scans" do
+      {:ok, without} = QrCodeGenSvc.Generator.generate_qr_code("hello", :png)
+
+      for font <- QrCodeGenSvc.Font.all() do
+        {:ok, png} =
+          QrCodeGenSvc.Generator.generate_qr_code("hello", :png, caption: "Scan me", font: font)
+
+        assert {font.name, Scanner.ink_below(png, Scanner.height(without)) > 0.01} ==
+                 {font.name, true}
+
+        assert {font.name, Scanner.decode(png)} == {font.name, {:ok, "hello"}}
+      end
+    end
+
     test "colours and gradients scan" do
       data = "https://example.com/colours"
       {:ok, matrix} = Encoder.encode(data, :quartile)

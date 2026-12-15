@@ -21,6 +21,18 @@
       <input id="caption" name="caption" type="text" maxlength="100"
              placeholder="Printed under the code">
 
+      <label for="font">Caption font
+        <select id="font" name="font">
+          <option value="sans" selected>DejaVu Sans</option>
+          <option value="serif">DejaVu Serif</option>
+          <option value="mono">DejaVu Sans Mono</option>
+          <option value="inter">Inter</option>
+          <option value="oswald">Oswald (condensed)</option>
+          <option value="pacifico">Pacifico (script)</option>
+        </select>
+      </label>
+      <p class="hint">PNG uses this font exactly. An SVG shows it only where it is installed, otherwise a similar font.</p>
+
       <fieldset>
         <legend>Format</legend>
         <label class="inline"><input type="radio" name="format" value="svg" checked> SVG</label>

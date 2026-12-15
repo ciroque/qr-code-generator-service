@@ -11,7 +11,8 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
       which, and defaults to `"svg"`.
 
   A request may give both, as long as they agree. An optional `caption`
-  prints a line of text under the code, and an optional `style` object
+  prints a line of text under the code, in the optional `font` (see
+  `QrCodeGenSvc.Font`), and an optional `style` object
   changes how it looks (see `QrCodeGenSvc.Style`), in either format.
   Errors are always JSON.
   """
@@ -20,7 +21,7 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
 
   require Logger
 
-  alias QrCodeGenSvc.{Caption, CreateResponse, Generator, Style}
+  alias QrCodeGenSvc.{Caption, CreateResponse, Font, Generator, Style}
 
   @content_types %{svg: "image/svg+xml", png: "image/png"}
 
@@ -33,8 +34,10 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
     with {:ok, requested} <- requested_format(params),
          {:ok, response, format} <- response_format(conn, requested),
          {:ok, caption} <- caption(params),
+         {:ok, font} <- font(params),
          {:ok, style} <- style(params),
-         {:ok, image} <- Generator.generate_qr_code(data, format, caption: caption, style: style) do
+         {:ok, image} <-
+           Generator.generate_qr_code(data, format, caption: caption, font: font, style: style) do
       send_image(conn, response, format, image)
     else
       {:error, {:too_large, max}} ->
@@ -66,6 +69,13 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
   defp caption(params) do
     case Caption.validate(Map.get(params, "caption")) do
       {:ok, caption} -> {:ok, caption}
+      {:error, message} -> {:error, {:bad_request, message}}
+    end
+  end
+
+  defp font(params) do
+    case Font.validate(Map.get(params, "font")) do
+      {:ok, font} -> {:ok, font}
       {:error, message} -> {:error, {:bad_request, message}}
     end
   end

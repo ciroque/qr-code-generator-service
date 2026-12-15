@@ -26,6 +26,15 @@ defmodule QrCodeGenSvcWeb.PageControllerTest do
       assert option_values.(eyes) == Enum.map(QrCodeGenSvc.Render.Eyes.names(), &Atom.to_string/1)
     end
 
+    test "offers every caption font the API takes", %{conn: conn} do
+      body = conn |> get(~p"/") |> html_response(200)
+
+      [fonts] = Regex.run(~r/<select id="font".*?<\/select>/s, body)
+      values = Regex.scan(~r/value="([a-z]+)"/, fonts, capture: :all_but_first) |> List.flatten()
+
+      assert values == Enum.map(QrCodeGenSvc.Font.names(), &Atom.to_string/1)
+    end
+
     test "sends a strict content security policy and browser headers", %{conn: conn} do
       conn = get(conn, ~p"/")
 

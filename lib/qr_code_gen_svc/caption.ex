@@ -5,15 +5,13 @@ defmodule QrCodeGenSvc.Caption do
 
   The QR code's own SVG is kept as it is and nested in an outer SVG that is
   taller by a caption band, so the caption never covers the code or its
-  quiet zone. The text is drawn by whatever renders the SVG, in its
-  sans-serif font, so it stays sharp at any size.
+  quiet zone. The text is drawn by whatever renders the SVG, in the
+  chosen `QrCodeGenSvc.Font` if it has it, so it stays sharp at any size.
   """
 
-  @max_length 100
+  alias QrCodeGenSvc.Font
 
-  # Sans-serif glyphs average a little over half an em wide; this keeps the
-  # estimate on the safe side so the text is shrunk before it can overflow.
-  @em_width 0.6
+  @max_length 100
 
   # Font sizes, as fractions of the code's width: the largest a caption
   # gets, and the smallest it is allowed to shrink to before it wraps.
@@ -58,7 +56,8 @@ defmodule QrCodeGenSvc.Caption do
   Wraps `svg` in a taller SVG with `text` centred underneath it.
 
   Options: `:color` for the text and `:background` for the band behind
-  it, both `#rrggbb`; black on white by default.
+  it, both `#rrggbb`, black on white by default; `:font`, a
+  `QrCodeGenSvc.Font`, `Font.default/0` by default.
   """
   @spec add(binary(), String.t(), keyword()) :: {:ok, binary()} | {:error, :unexpected_svg}
   def add(svg, text, opts \\ []) do
@@ -71,19 +70,20 @@ defmodule QrCodeGenSvc.Caption do
   defp wrap(svg, width, height, text, opts) do
     color = Keyword.get(opts, :color, "#000000")
     background = Keyword.get(opts, :background, "#ffffff")
+    font = Keyword.get(opts, :font) || Font.default()
     available = width * 0.9
-    lines = layout(text, available, width * @readable)
+    lines = layout(text, available, width * @readable, font.em_width)
     longest = lines |> Enum.map(&String.length/1) |> Enum.max()
 
     # As large as reads well, smaller when the longest line needs it, never
     # under 8px.
     font_size =
-      (available / (@em_width * longest))
+      (available / (font.em_width * longest))
       |> min(width * @largest)
       |> max(8.0)
       |> Float.round(1)
 
-    line_height = font_size * 1.25
+    line_height = font_size * font.line_height
     # Half a line of space above and below the text.
     band = Float.round(font_size + line_height * length(lines), 1)
     total = height + band
@@ -93,7 +93,7 @@ defmodule QrCodeGenSvc.Caption do
       |> Enum.with_index()
       |> Enum.map(fn {line, i} ->
         y = Float.round(height + font_size / 2 + line_height * (i + 0.5), 1)
-        text_element(line, width / 2, y, font_size, available, color)
+        text_element(line, width / 2, y, font_size, available, color, font)
       end)
 
     ~s(<svg xmlns="http://www.w3.org/2000/svg" width="#{width}" height="#{total}" viewBox="0 0 #{width} #{total}">) <>
@@ -101,15 +101,15 @@ defmodule QrCodeGenSvc.Caption do
       svg <> Enum.join(texts) <> "</svg>"
   end
 
-  defp text_element(line, x, y, font_size, available, color) do
+  defp text_element(line, x, y, font_size, available, color, font) do
     # At the 8px floor a long line could still be too wide: make the
     # renderer squeeze it into the available width instead of clipping it.
     fit =
-      if @em_width * String.length(line) * font_size > available,
+      if font.em_width * String.length(line) * font_size > available,
         do: ~s( textLength="#{Float.round(available, 1)}" lengthAdjust="spacingAndGlyphs"),
         else: ""
 
-    ~s(<text x="#{x}" y="#{y}" font-family="sans-serif" font-size="#{font_size}") <>
+    ~s(<text x="#{x}" y="#{y}" font-family="#{Font.css_family(font)}" font-size="#{font_size}") <>
       ~s( fill="#{color}" text-anchor="middle" dominant-baseline="central"#{fit}>) <>
       escape(line) <> "</text>"
   end
@@ -117,9 +117,9 @@ defmodule QrCodeGenSvc.Caption do
   # Breaks the caption at spaces into as few lines as fit at a readable
   # size, at most @max_lines. Past that, the lines get longer and the text
   # smaller.
-  defp layout(text, available, readable_size) do
+  defp layout(text, available, readable_size, em_width) do
     words = String.split(text)
-    per_line = trunc(available / (@em_width * readable_size))
+    per_line = trunc(available / (em_width * readable_size))
     lines = fill(words, per_line)
 
     if length(lines) <= @max_lines,

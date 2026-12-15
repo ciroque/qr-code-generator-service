@@ -1,0 +1,9 @@
+_build/
+deps/
+.git/
+.idea/
+*.iml
+test/
+docs/
+.github/
+.elixir_ls/

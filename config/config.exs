@@ -21,15 +21,6 @@ config :qr_code_gen_svc, QrCodeGenSvcWeb.Endpoint,
   pubsub_server: QrCodeGenSvc.PubSub,
   live_view: [signing_salt: "BJBEcGNU"]
 
-# Configures the mailer
-#
-# By default it uses the "Local" adapter which stores the emails
-# locally. You can see the emails in your browser, at "/dev/mailbox".
-#
-# For production it's recommended to configure a different adapter
-# at the `config/runtime.exs`.
-config :qr_code_gen_svc, QrCodeGenSvc.Mailer, adapter: Swoosh.Adapters.Local
-
 # Configures Elixir's Logger
 config :logger, :console,
   format: "$time $metadata[$level] $message\n",

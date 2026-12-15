@@ -2,8 +2,11 @@ defmodule QrCodeGenSvcWeb.QrCodeControllerTest do
   use QrCodeGenSvcWeb.ConnCase, async: true
 
   describe "GET /api/qr-code" do
-    test "reports ok", %{conn: conn} do
-      assert %{"status" => "ok"} = conn |> get(~p"/api/qr-code") |> json_response(200)
+    test "reports ok and the version", %{conn: conn} do
+      assert %{"status" => "ok", "version" => version} =
+               conn |> get(~p"/api/qr-code") |> json_response(200)
+
+      assert version == QrCodeGenSvc.version()
     end
   end
 
@@ -150,6 +153,22 @@ defmodule QrCodeGenSvcWeb.QrCodeControllerTest do
     test "rejects an invalid caption", %{conn: conn} do
       conn = post(conn, ~p"/api/qr-code", %{data: "hello", caption: "two\nlines"})
       assert %{"error" => "caption must be a single line of text"} = json_response(conn, 400)
+    end
+
+    test "includes the version in JSON responses, SVG and PNG", %{conn: conn} do
+      for format <- ["svg", "png"] do
+        body = conn |> post(~p"/api/qr-code", %{data: "hi", format: format}) |> json_response(200)
+        assert body["version"] == QrCodeGenSvc.version()
+      end
+    end
+
+    test "sends x-app-version on raw images and on errors", %{conn: conn} do
+      raw = conn |> put_req_header("accept", "image/png") |> post(~p"/api/qr-code", %{data: "hi"})
+      error = post(conn, ~p"/api/qr-code", %{})
+
+      for resp <- [raw, error] do
+        assert get_resp_header(resp, "x-app-version") == [QrCodeGenSvc.version()]
+      end
     end
 
     test "rejects a request without data", %{conn: conn} do

@@ -3,7 +3,9 @@ defmodule QrCodeGenSvc.Generator do
   Renders arbitrary request data as a QR code, in SVG or PNG.
 
   Encoding goes through `QrCodeGenSvc.Encoder`; drawing is done by
-  `QrCodeGenSvc.Render.Svg` and `QrCodeGenSvc.Render.Png`.
+  `QrCodeGenSvc.Render.Svg`, with any caption added by
+  `QrCodeGenSvc.Caption`. A PNG is that same SVG rasterised by
+  `QrCodeGenSvc.Render.Png`, so both formats look the same.
   """
 
   alias QrCodeGenSvc.{Caption, Encoder, Style}
@@ -35,13 +37,13 @@ defmodule QrCodeGenSvc.Generator do
 
   Options:
 
-    * `:caption` - a line of text to print under the code (SVG only),
-      already checked with `QrCodeGenSvc.Caption.validate/1`.
+    * `:caption` - a line of text to print under the code, already
+      checked with `QrCodeGenSvc.Caption.validate/1`.
     * `:style` - a `QrCodeGenSvc.Style`, already checked with
-      `QrCodeGenSvc.Style.validate/1`. Anything but the default needs SVG.
+      `QrCodeGenSvc.Style.validate/1`.
 
-  Errors: `{:too_large, max_bytes}`, `:caption_needs_svg`,
-  `:style_needs_svg`, or the encoder's own error.
+  Errors: `{:too_large, max_bytes}`, or the encoder's or rasteriser's own
+  error.
   """
   @spec generate_qr_code(term(), format(), keyword()) :: {:ok, binary()} | {:error, term()}
   def generate_qr_code(data, format \\ :svg, opts \\ []) when format in @formats do
@@ -55,15 +57,11 @@ defmodule QrCodeGenSvc.Generator do
       byte_size(string_data) > max ->
         {:error, {:too_large, max}}
 
-      caption != nil and format != :svg ->
-        {:error, :caption_needs_svg}
-
-      not Style.default?(style) and format != :svg ->
-        {:error, :style_needs_svg}
-
       true ->
         with {:ok, matrix} <- Encoder.encode(string_data, level) do
-          matrix |> draw(format, style) |> add_caption(caption, style)
+          with {:ok, svg} <- matrix |> Svg.render(style) |> add_caption(caption, style) do
+            to_format(svg, format)
+          end
         end
     end
   end
@@ -72,8 +70,8 @@ defmodule QrCodeGenSvc.Generator do
   def level(%Style{logo: nil}), do: @level
   def level(%Style{}), do: @logo_level
 
-  defp draw(matrix, :svg, style), do: Svg.render(matrix, style)
-  defp draw(matrix, :png, _style), do: Png.render(matrix)
+  defp to_format(svg, :svg), do: {:ok, svg}
+  defp to_format(svg, :png), do: Png.render(svg)
 
   defp add_caption(image, nil, _style), do: {:ok, image}
 

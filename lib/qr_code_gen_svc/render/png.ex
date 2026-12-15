@@ -1,44 +1,65 @@
 defmodule QrCodeGenSvc.Render.Png do
   @moduledoc """
-  Draws a `QrCodeGenSvc.Matrix` as a PNG: square modules, black on white,
-  at the same size as the SVG.
+  Turns a rendered SVG into a PNG with [resvg](https://hex.pm/packages/resvg),
+  so PNG output has every style, the logo and the caption, pixel for pixel
+  the size of the SVG.
 
-  An 8-bit greyscale image, written directly: one filter byte and a row of
-  pixels per scanline, zlib-compressed into a single IDAT chunk.
+  Text is drawn with the bundled DejaVu Sans (`priv/fonts`), never system
+  fonts: the runtime image has none, and a caption would otherwise vanish.
+  The font database is built once and kept in `:persistent_term`.
+
+  resvg reads any file an `href` names, by relative or absolute path. Our
+  SVG never names one: its only `href` is the logo's `data:` URL. That is
+  checked before every render, so a renderer bug can't become a file read.
   """
 
-  alias QrCodeGenSvc.{Matrix, Render.Svg}
+  @font "DejaVuSans.ttf"
+  @fontdb_key {__MODULE__, :fontdb}
 
-  @signature <<137, 80, 78, 71, 13, 10, 26, 10>>
-  @dark 0
-  @light 255
+  # The only references our SVG may contain: an inline PNG or JPEG.
+  @allowed_href ~r/\Adata:image\/(png|jpeg);base64,[A-Za-z0-9+\/]+={0,2}\z/
 
-  @spec render(Matrix.t()) :: binary()
-  def render(%Matrix{size: size} = matrix) do
-    scale = Svg.scale()
-    quiet = Svg.quiet_zone()
-    pixels = (size + 2 * quiet) * scale
-
-    scanlines =
-      for y <- -quiet..(size + quiet - 1) do
-        line = [0 | for(x <- -quiet..(size + quiet - 1), do: pixel(matrix, x, y, scale))]
-        List.duplicate(line, scale)
-      end
-
-    IO.iodata_to_binary([
-      @signature,
-      chunk("IHDR", <<pixels::32, pixels::32, 8, 0, 0, 0, 0>>),
-      chunk("IDAT", :zlib.compress(scanlines)),
-      chunk("IEND", "")
-    ])
+  @doc "Rasterises `svg`. Returns `{:ok, png}` or `{:error, reason}`."
+  @spec render(binary()) :: {:ok, binary()} | {:error, term()}
+  def render(svg) when is_binary(svg) do
+    with :ok <- only_inline_images(svg) do
+      Resvg.svg_string_to_png_binary(svg, fontdb: fontdb(), resources_dir: resources_dir())
+    end
   end
 
-  defp pixel(matrix, x, y, scale) do
-    value = if Matrix.dark?(matrix, x, y), do: @dark, else: @light
-    :binary.copy(<<value>>, scale)
+  @doc false
+  def only_inline_images(svg) do
+    hrefs = Regex.scan(~r/\bhref\s*=\s*["']([^"']*)["']/i, svg, capture: :all_but_first)
+
+    if Enum.all?(hrefs, fn [href] -> Regex.match?(@allowed_href, href) end),
+      do: :ok,
+      else: {:error, :external_reference}
   end
 
-  defp chunk(type, data) do
-    <<byte_size(data)::32, type::binary, data::binary, :erlang.crc32([type, data])::32>>
+  defp fontdb do
+    case :persistent_term.get(@fontdb_key, nil) do
+      nil ->
+        {:ok, db} =
+          Resvg.init_fontdb(
+            font_files: [Path.join(fonts_dir(), @font)],
+            skip_system_fonts: true,
+            font_family: "DejaVu Sans",
+            sans_serif_family: "DejaVu Sans",
+            serif_family: "DejaVu Sans",
+            monospace_family: "DejaVu Sans"
+          )
+
+        :persistent_term.put(@fontdb_key, db)
+        db
+
+      db ->
+        db
+    end
   end
+
+  defp fonts_dir, do: Application.app_dir(:qr_code_gen_svc, "priv/fonts")
+
+  # resvg insists on a directory for relative references, though our SVG
+  # has none; the fonts directory is read-only and holds nothing else.
+  defp resources_dir, do: fonts_dir()
 end

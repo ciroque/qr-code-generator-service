@@ -11,15 +11,16 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
       which, and defaults to `"svg"`.
 
   A request may give both, as long as they agree. An optional `caption`
-  prints a line of text under the code, for SVG output only. Errors are
-  always JSON.
+  prints a line of text under the code, and an optional `style` object
+  changes how it looks (see `QrCodeGenSvc.Style`); both are for SVG
+  output only. Errors are always JSON.
   """
 
   use QrCodeGenSvcWeb, :controller
 
   require Logger
 
-  alias QrCodeGenSvc.{Caption, CreateResponse, Generator}
+  alias QrCodeGenSvc.{Caption, CreateResponse, Generator, Style}
 
   @content_types %{svg: "image/svg+xml", png: "image/png"}
 
@@ -32,7 +33,8 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
     with {:ok, requested} <- requested_format(params),
          {:ok, response, format} <- response_format(conn, requested),
          {:ok, caption} <- caption(params),
-         {:ok, image} <- Generator.generate_qr_code(data, format, caption: caption) do
+         {:ok, style} <- style(params),
+         {:ok, image} <- Generator.generate_qr_code(data, format, caption: caption, style: style) do
       send_image(conn, response, format, image)
     else
       {:error, {:too_large, max}} ->
@@ -43,6 +45,9 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
 
       {:error, :caption_needs_svg} ->
         error(conn, :bad_request, "caption is only available for SVG output")
+
+      {:error, :style_needs_svg} ->
+        error(conn, :bad_request, "style is only available for SVG output")
 
       {:error, reason} ->
         Logger.warning("QR code generation failed: #{inspect(reason)}")
@@ -67,6 +72,13 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
   defp caption(params) do
     case Caption.validate(Map.get(params, "caption")) do
       {:ok, caption} -> {:ok, caption}
+      {:error, message} -> {:error, {:bad_request, message}}
+    end
+  end
+
+  defp style(params) do
+    case Style.validate(Map.get(params, "style")) do
+      {:ok, style} -> {:ok, style}
       {:error, message} -> {:error, {:bad_request, message}}
     end
   end

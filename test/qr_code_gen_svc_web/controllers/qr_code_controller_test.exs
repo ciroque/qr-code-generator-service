@@ -219,4 +219,75 @@ defmodule QrCodeGenSvcWeb.QrCodeControllerTest do
       assert_raise ArgumentError, fn -> String.to_existing_atom(key) end
     end
   end
+
+  describe "POST /api/qr-code with a style" do
+    @logo "test/support/fixtures/logo.png" |> File.read!() |> Base.encode64()
+
+    test "draws the code in the style", %{conn: conn} do
+      style = %{
+        shape: "connected",
+        eyes: "circle",
+        gradient: ["#1a237e", "#880e4f"],
+        background: "#fff8e1",
+        logo: @logo
+      }
+
+      body = conn |> post(~p"/api/qr-code", %{data: "hello", style: style}) |> json_response(200)
+
+      assert %{"format" => "svg", "qr_code" => svg} = body
+      assert svg =~ "qrcgs-fill-1a237e-880e4f"
+      assert svg =~ ~s(fill="#fff8e1")
+      assert svg =~ "data:image/png;base64,"
+    end
+
+    test "returns the raw SVG for Accept: image/svg+xml", %{conn: conn} do
+      conn =
+        conn
+        |> put_req_header("accept", "image/svg+xml")
+        |> post(~p"/api/qr-code", %{data: "hello", style: %{shape: "dots"}})
+
+      assert response_content_type(conn, :svg) =~ "image/svg+xml"
+      assert response(conn, 200) =~ "<svg"
+    end
+
+    test "an empty style is the default, and works for PNG", %{conn: conn} do
+      body =
+        conn
+        |> post(~p"/api/qr-code", %{data: "hello", format: "png", style: %{}})
+        |> json_response(200)
+
+      assert %{"format" => "png"} = body
+    end
+
+    test "is only for SVG", %{conn: conn} do
+      conn =
+        post(conn, ~p"/api/qr-code", %{data: "hello", format: "png", style: %{shape: "dots"}})
+
+      assert %{"error" => "style is only available for SVG output"} = json_response(conn, 400)
+    end
+
+    test "reports what is wrong with a style", %{conn: conn} do
+      for {style, message} <- [
+            {"dots", "style must be an object"},
+            {%{shape: "star"}, "style.shape must be one of: square, dots, rounded, connected"},
+            {%{color: "#eeeeee"},
+             "#eeeeee has too little contrast with the background #ffffff (1.2:1, needs 4.5:1)"},
+            {%{logo: Base.encode64("GIF89a")}, "style.logo must be a PNG or JPEG image"},
+            {%{size: 3}, "unknown style field: size"}
+          ] do
+        conn = post(conn, ~p"/api/qr-code", %{data: "hello", style: style})
+        assert %{"error" => ^message} = json_response(conn, 400)
+      end
+    end
+
+    test "a logo lowers the data limit, and the 413 says so", %{conn: conn} do
+      data = String.duplicate("x", 1300)
+
+      assert %{"qr_code" => _} =
+               conn |> post(~p"/api/qr-code", %{data: data}) |> json_response(200)
+
+      conn = post(conn, ~p"/api/qr-code", %{data: data, style: %{logo: @logo}})
+      assert %{"error" => "data is longer than 1273 bytes"} = json_response(conn, 413)
+    end
+  end
 end

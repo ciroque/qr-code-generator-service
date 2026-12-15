@@ -3,24 +3,29 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
 
   use QrCodeGenSvcWeb, :controller
 
-  def index(conn, _params),
-      do: send_resp(conn, 200, "#{Jason.encode!(%{status: :ok})}")
+  require Logger
 
-  def create(conn, params) do
-    case handle_create(params) do
-      {:ok, _request, response} ->
-        {:ok, response_json} = Jason.encode(response)
-        send_resp(conn, 200, response_json)
-      {:error, _err} -> send_resp(conn, 500, "Internal Server Error")
+  alias QrCodeGenSvc.{CreateResponse, Generator}
+
+  def index(conn, _params), do: json(conn, %{status: :ok})
+
+  def create(conn, %{"data" => data}) when data not in [nil, ""] do
+    case Generator.generate_qr_code(data) do
+      {:ok, svg} ->
+        json(conn, %CreateResponse{qr_code: svg, format: :svg})
+
+      {:error, reason} ->
+        Logger.warning("QR code generation failed: #{inspect(reason)}")
+
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{error: "data could not be encoded as a QR code"})
     end
   end
 
-  defp handle_create(params)do
-    %{data: data} = request = struct(QrCodeGenSvc.CreateRequest, Map.new(params, fn {k, v} -> {String.to_atom(k), v} end))
-
-    case QrCodeGenSvc.Generator.generate_qr_code(data)do
-      {:ok, svg}-> {:ok, request, %QrCodeGenSvc.CreateResponse{qr_code: svg, format: :svg}}
-     {:error, error} -> {:error, error}
-    end
+  def create(conn, _params) do
+    conn
+    |> put_status(:bad_request)
+    |> json(%{error: "missing required field: data"})
   end
 end

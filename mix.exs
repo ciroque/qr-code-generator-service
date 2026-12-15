@@ -5,10 +5,11 @@ defmodule QrCodeGenSvc.MixProject do
     [
       app: :qr_code_gen_svc,
       version: "0.1.0",
-      elixir: "~> 1.14",
+      elixir: "~> 1.15",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
+      dialyzer: [plt_add_apps: [:mix, :ex_unit]],
       deps: deps()
     ]
   end
@@ -32,17 +33,17 @@ defmodule QrCodeGenSvc.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
-      {:bandit, "~> 1.5"},
-      {:dns_cluster, "~> 0.1.1"},
-      {:finch, "~> 0.13"},
-      {:gettext, "~> 0.26"},
-      {:jason, "~> 1.2"},
-      {:phoenix, "~> 1.7.21"},
-      {:phoenix_live_dashboard, "~> 0.8.3"},
+      {:bandit, "~> 1.10"},
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
+      {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
+      {:dns_cluster, "~> 0.3"},
+      {:gettext, "~> 1.0"},
+      {:jason, "~> 1.4"},
+      {:phoenix, "~> 1.8"},
+      {:phoenix_live_dashboard, "~> 0.9"},
       {:qr_code, "~> 3.2"},
-      {:swoosh, "~> 1.5"},
-      {:telemetry_metrics, "~> 1.0"},
-      {:telemetry_poller, "~> 1.0"},
+      {:telemetry_metrics, "~> 1.1"},
+      {:telemetry_poller, "~> 1.3"}
     ]
   end
 

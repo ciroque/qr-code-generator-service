@@ -11,8 +11,6 @@ defmodule QrCodeGenSvc.Application do
       QrCodeGenSvcWeb.Telemetry,
       {DNSCluster, query: Application.get_env(:qr_code_gen_svc, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: QrCodeGenSvc.PubSub},
-      # Start the Finch HTTP client for sending emails
-      {Finch, name: QrCodeGenSvc.Finch},
       # Start a worker by calling: QrCodeGenSvc.Worker.start_link(arg)
       # {QrCodeGenSvc.Worker, arg},
       # Start to serve requests, typically the last entry

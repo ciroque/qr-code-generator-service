@@ -7,12 +7,6 @@ config :qr_code_gen_svc, QrCodeGenSvcWeb.Endpoint,
   secret_key_base: "wllnFJPOT3ikoDAGML6nGh4/EMFWuaWfnb0tEjGGkZHME8h9lLejtVOFWKipUalh",
   server: false
 
-# In test we don't send emails
-config :qr_code_gen_svc, QrCodeGenSvc.Mailer, adapter: Swoosh.Adapters.Test
-
-# Disable swoosh api client as it is only required for production adapters
-config :swoosh, :api_client, false
-
 # Print only warnings and errors during test
 config :logger, level: :warning
 

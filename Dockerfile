@@ -1,95 +1,65 @@
+# Build and runtime images must share the same Alpine release so the
+# ERTS bundled in the release links against the same musl/OpenSSL.
+ARG ELIXIR_VERSION=1.19.7
+ARG OTP_VERSION=28.5.0.10
+ARG ALPINE_VERSION=3.24.4
+
 # ---------------------
 # ---- Build Stage ----
-FROM elixir:1.16.2-alpine AS build
+FROM hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-alpine-${ALPINE_VERSION} AS build
 
-ARG APP_NAME=qr_code_gen_svc
 ENV MIX_ENV=prod \
-    LANG=C.UTF-8 \
-    HOME=/root
+    LANG=C.UTF-8
 
-# Install build tools and dependencies
-RUN apk add --no-cache build-base git openssl curl && \
+RUN apk add --no-cache build-base git && \
     mix local.hex --force && \
     mix local.rebar --force
 
-# Create working directory
 WORKDIR /app
 
-# Copy only mix files + config first (to cache deps)
+# Fetch and compile deps first so they cache independently of app code
 COPY mix.exs mix.lock ./
-COPY config config
+RUN mix deps.get --only prod
+COPY config/config.exs config/prod.exs config/
+RUN mix deps.compile
 
-# Install and compile deps
-RUN mix deps.get --only prod && \
-    mix deps.compile
-
-# Copy app source
+COPY priv priv
 COPY lib lib
-
-# Compile application
 RUN mix compile
 
-# Generate release
-RUN mix release #qr_code_gen_svc
+# runtime.exs is read at boot, so copying it late keeps the cache warm
+COPY config/runtime.exs config/
+RUN mix release
 
-# ---------------------
+# -----------------------
 # ---- Release Stage ----
+FROM alpine:${ALPINE_VERSION} AS app
 
-FROM alpine:3.18.5 AS app
+ARG VERSION="0.1.0"
 
-# Build arguments
-ARG MAINTAINER="your-email@example.com"
-ARG VERSION="1.0.0"
+RUN apk add --no-cache libstdc++ libgcc ncurses-libs openssl && \
+    addgroup --system --gid 1001 app && \
+    adduser --system --uid 1001 --ingroup app app
 
-# Port configuration and validation
-ARG PORT=7117
-ENV PORT=${PORT}
-
-# Validate port is within valid range
-RUN if [ "$PORT" -lt 1 ] || [ "$PORT" -gt 65535 ]; then \
-    echo "Error: PORT must be between 1 and 65535" && exit 1; \
-fi
-
-ARG SECRET_KEY_BASE
-ARG APP_NAME=qr_code_gen_svc
+# SECRET_KEY_BASE is deliberately not set here: supply it at runtime
+# (e.g. from a Kubernetes Secret) so it never lands in an image layer.
 ENV LANG=C.UTF-8 \
     MIX_ENV=prod \
-    SECRET_KEY_BASE=$SECRET_KEY_BASE \
-    PORT=${PORT} \
-    APP_NAME=${APP_NAME}
-
-# Expose the configured port
-EXPOSE ${PORT}
-
-# Add non-root user
-RUN addgroup --system --gid 1001 app && \
-    adduser --system --uid 1001 app
-
-# Install runtime dependencies
-RUN apk add --no-cache openssl ncurses-libs libstdc++ libgcc bash
-
-# Create app directory and set ownership
-RUN mkdir -p /app && \
-    chown -R app:app /app
-
-# Copy release from build
-COPY --from=build /app/_build/prod/rel/qr_code_gen_svc /app/
-
-# Switch to non-root user
-USER app
+    QCGS_PORT=7117
 
 WORKDIR /app
+COPY --from=build --chown=app:app /app/_build/prod/rel/qr_code_gen_svc ./
 
-# Health check configuration
-HEALTHCHECK --interval=30s --timeout=3s \
-    CMD curl -f http://localhost:${PORT}/health || exit 1
+USER app
+EXPOSE 7117
 
-# Default command with fallback
+# busybox wget ships with Alpine; curl is not installed in this image
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
+    CMD wget -q -O /dev/null "http://127.0.0.1:${QCGS_PORT}/api/probez/livez" || exit 1
+
+LABEL org.opencontainers.image.title="qr_code_gen_svc" \
+      org.opencontainers.image.description="QR Code Generation Service" \
+      org.opencontainers.image.version="${VERSION}"
+
 ENTRYPOINT ["./bin/qr_code_gen_svc"]
 CMD ["start"]
-
-# Add debug information
-LABEL maintainer="$MAINTAINER" \
-    version="$VERSION" \
-    description="QR Code Generation Service" \
-    build-date="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"

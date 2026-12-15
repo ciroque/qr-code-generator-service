@@ -39,7 +39,7 @@ config :qr_code_gen_svc, QrCodeGenSvcWeb.Endpoint,
 # configured to run both http and https servers on
 # different ports.
 
-# Enable dev routes for dashboard and mailbox
+# Enable dev routes for the LiveDashboard
 config :qr_code_gen_svc, dev_routes: true
 
 # Do not include metadata nor timestamps in development logs
@@ -51,6 +51,3 @@ config :phoenix, :stacktrace_depth, 20
 
 # Initialize plugs at runtime for faster development compilation
 config :phoenix, :plug_init_mode, :runtime
-
-# Disable swoosh api client as it is only required for production adapters.
-config :swoosh, :api_client, false

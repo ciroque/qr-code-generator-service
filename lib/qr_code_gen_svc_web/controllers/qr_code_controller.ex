@@ -12,8 +12,8 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
 
   A request may give both, as long as they agree. An optional `caption`
   prints a line of text under the code, and an optional `style` object
-  changes how it looks (see `QrCodeGenSvc.Style`); both are for SVG
-  output only. Errors are always JSON.
+  changes how it looks (see `QrCodeGenSvc.Style`), in either format.
+  Errors are always JSON.
   """
 
   use QrCodeGenSvcWeb, :controller
@@ -42,12 +42,6 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
 
       {:error, {:bad_request, message}} ->
         error(conn, :bad_request, message)
-
-      {:error, :caption_needs_svg} ->
-        error(conn, :bad_request, "caption is only available for SVG output")
-
-      {:error, :style_needs_svg} ->
-        error(conn, :bad_request, "style is only available for SVG output")
 
       {:error, reason} ->
         Logger.warning("QR code generation failed: #{inspect(reason)}")

@@ -1,13 +1,15 @@
-# This workflow will build and push a signed Docker image
+# Builds, pushes, signs and scans the image for every commit that lands on
+# main. Running on push (not on a pull request's close) means an unmerged
+# PR never publishes an image, and merged PRs from forks still run with the
+# base repository's token and OIDC identity.
 
 name: Build and sign image
 
 on:
-  pull_request:
-    types:
-      - closed
+  push:
     branches:
       - "main"
+  workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
@@ -24,17 +26,17 @@ jobs:
       security-events: write
 
     steps:
-      - name: Tell me about it
-        run: echo "I'm building ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
-
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@e1523de7571e31dbe865fd2e80c5c7c23ae71eb4 #v3.4.0
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log into registry ${{ env.REGISTRY }} for ${{ github.actor }}
-        uses: docker/login-action@465a07811f14bebb1938fbed4728c6a1ff8901fc
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -42,39 +44,47 @@ jobs:
 
       - name: Extract metadata (tags, labels) for Docker
         id: meta
-        uses: docker/metadata-action@818d4b7b91585d195f67373fd9cb0332e31a7175
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=raw,value=${{ github.run_number }}
+            type=sha
 
-      - name: Build Docker Image
+      - name: Build and push Docker image
         id: docker-build-and-push
-        uses: docker/build-push-action@3b5e8027fcad23fda98b2e3ac259d8d67585f671
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: ./Dockerfile
           push: true
-          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest,${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{github.run_number}}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
 
-      - name: Sign the published Docker images
-        # This step uses the identity token to provision an ephemeral certificate
-        # against the sigstore community Fulcio instance.
+      - name: Sign the published Docker image
+        # Keyless signing: the job's OIDC token gets an ephemeral certificate
+        # from the sigstore community Fulcio instance.
         run: cosign sign --yes "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.docker-build-and-push.outputs.digest }}"
 
-      # NOTE: This runs statically against the latest tag in Docker Hub which was not produced by this workflow
-      # This should be updated once this workflow is fully implemented
+      - name: Show the image digest
+        run: |
+          echo "Image digest: ${{ steps.docker-build-and-push.outputs.digest }}"
+          echo "### Image digest" >> "$GITHUB_STEP_SUMMARY"
+          echo '`${{ steps.docker-build-and-push.outputs.digest }}`' >> "$GITHUB_STEP_SUMMARY"
+
+      # Scan the exact image this run built and signed, by digest, not a
+      # mutable tag that a later run may already have moved.
       - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@1f0aa582c8c8f5f7639610d6d38baddfea4fdcee # 0.9.2
-        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-          format: 'sarif'
-          output: 'trivy-results-${{ inputs.image }}.sarif'
-          ignore-unfixed: 'true'
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.docker-build-and-push.outputs.digest }}
+          format: sarif
+          output: trivy-results.sarif
+          ignore-unfixed: true
 
       - name: Upload Trivy scan results to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@d186a2a36cc67bfa1b860e6170d37fb9634742c7 # v2.2.11
-        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
-          sarif_file: 'trivy-results-${{ inputs.image }}.sarif'
-          sha: ${{ github.sha }}
-          ref: ${{ github.ref }}
+          sarif_file: trivy-results.sarif
+          category: trivy-image

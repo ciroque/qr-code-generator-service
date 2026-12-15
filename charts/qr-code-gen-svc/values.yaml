@@ -1,0 +1,103 @@
+# Default values for the qr-code-gen-svc chart. See README.md for an install
+# command; secrets are passed with --set, never committed.
+
+# The service keeps no state, so any number of pods can run side by side.
+# Ignored when autoscaling.enabled is true.
+replicaCount: 2
+
+image:
+  repository: ghcr.io/ciroque/qr-code-generator-service
+  pullPolicy: IfNotPresent
+  # Required. The image digest (sha256:...) from the Build and sign image
+  # workflow.
+  digest: ""
+
+# The ghcr package is public, so no pull secret is needed. A secret that
+# doesn't cover this package makes ghcr refuse the pull (403), so leave this
+# empty unless the package is made private.
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  # false = use "default" (or serviceAccount.name if set; it must exist).
+  create: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  # The image's "app" user (see the Dockerfile).
+  runAsUser: 1001
+  runAsGroup: 1001
+  fsGroup: 1001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 80
+  # The container port; the app reads it from QCGS_PORT.
+  targetPort: 7117
+
+# The public host name. Used for the ingress rule, its TLS certificate and
+# QCGS_PHX_HOST, which Phoenix builds its URLs from.
+host: qrcgs.stochastica.xyz
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+  tlsSecretName: qrcgs-tls
+  # The cluster's Traefik doesn't redirect its web entrypoint, so without
+  # this the API is also served over plain HTTP on port 80. Creates a
+  # Traefik Middleware (traefik.io/v1alpha1) and attaches it to the router.
+  redirectToHttps: true
+
+certificate:
+  enabled: true
+  issuerName: letsencrypt-dns
+  issuerKind: ClusterIssuer
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 256Mi
+  requests:
+    cpu: 50m
+    memory: 128Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 80
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+app:
+  # Required unless existingSecret is set. Generate one with:
+  #   mix phx.gen.secret
+  # Keep it stable across upgrades.
+  secretKeyBase: ""
+  # Name of a Secret you manage yourself (e.g. for Argo CD) holding the key
+  # secret-key-base. When set, the chart creates no Secret and ignores
+  # secretKeyBase.
+  existingSecret: ""

@@ -43,9 +43,15 @@ RUN apk add --no-cache libstdc++ libgcc ncurses-libs openssl && \
 
 # SECRET_KEY_BASE is deliberately not set here: supply it at runtime
 # (e.g. from a Kubernetes Secret) so it never lands in an image layer.
+#
+# RELEASE_DISTRIBUTION=none: the release cookie is baked into this public
+# image, so a distributed node would accept a remote shell from anyone who
+# can reach it. The service never clusters. This also means bin/<app>
+# remote, rpc and pid don't work in the container.
 ENV LANG=C.UTF-8 \
     MIX_ENV=prod \
-    QCGS_PORT=7117
+    QCGS_PORT=7117 \
+    RELEASE_DISTRIBUTION=none
 
 WORKDIR /app
 COPY --from=build --chown=app:app /app/_build/prod/rel/qr_code_gen_svc ./

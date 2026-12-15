@@ -7,3 +7,4 @@ test/
 docs/
 .github/
 .elixir_ls/
+charts/

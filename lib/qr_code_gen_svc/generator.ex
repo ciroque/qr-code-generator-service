@@ -1,13 +1,23 @@
 defmodule QrCodeGenSvc.Generator do
   @moduledoc "Renders arbitrary request data as an SVG QR code."
 
+  # The most a version 40 QR code holds in byte mode at quartile error
+  # correction. Anything longer cannot be encoded, so it is refused before
+  # the encoder spends any time on it.
+  @max_bytes 1663
+
+  def max_bytes, do: @max_bytes
+
   def generate_qr_code(data) do
-    # Convert input data to string format
     string_data = convert_to_string(data)
 
-    string_data
-    |> QRCode.create(:quartile)
-    |> QRCode.render()
+    if byte_size(string_data) > @max_bytes do
+      {:error, :too_large}
+    else
+      string_data
+      |> QRCode.create(:quartile)
+      |> QRCode.render()
+    end
   end
 
   # Helper function to convert various data types to strings

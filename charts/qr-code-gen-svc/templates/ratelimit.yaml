@@ -1,0 +1,43 @@
+{{- if and .Values.ingress.enabled .Values.rateLimit.enabled }}
+{{- $fullName := include "qrcgs.fullname" . -}}
+# Limits creating QR codes (POST /api/qr-code) per client IP, in Traefik.
+# Only that route is limited: the page, its assets, GET /api/qr-code and
+# the probes are not. Over the limit, Traefik answers 429 itself.
+#
+# The client IP is the connection's source address, which is the real
+# client because the Traefik Service uses externalTrafficPolicy: Local.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $fullName }}-rate-limit
+  labels:
+    {{- include "qrcgs.labels" . | nindent 4 }}
+spec:
+  rateLimit:
+    average: {{ .Values.rateLimit.average }}
+    period: {{ .Values.rateLimit.period }}
+    burst: {{ .Values.rateLimit.burst }}
+---
+# A route just for creating QR codes, so the middleware applies to POSTs
+# only. Its rule is longer than the Ingress's catch-all, so Traefik
+# matches it first. Plain HTTP still reaches the Ingress's redirect.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ $fullName }}-create
+  labels:
+    {{- include "qrcgs.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: {{ printf "Host(`%s`) && Path(`/api/qr-code`) && Method(`POST`)" (include "qrcgs.host" .) | quote }}
+      middlewares:
+        - name: {{ $fullName }}-rate-limit
+      services:
+        - name: {{ $fullName }}
+          port: http
+  tls:
+    secretName: {{ .Values.ingress.tlsSecretName }}
+{{- end }}

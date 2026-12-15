@@ -14,12 +14,41 @@ HorizontalPodAutoscaler and a Secret for `SECRET_KEY_BASE`.
 - An image digest from the *Build and sign image* workflow. The ghcr package
   is public, so no pull secret is needed.
 
-## Install or upgrade
+## Install or upgrade a release
+
+Each GitHub Release has `qr-code-gen-svc-X.Y.Z.tgz`: this chart with that
+release's image digest already set, so `image.digest` isn't needed.
 
 ```bash
 source ~/.config/devenvs/secret-key-bases.env
 
-export DIGEST=<sha256:... from a Build and sign image run>
+gh release download v0.2.0 -R ciroque/qr-code-generator-service -p 'qr-code-gen-svc-*.tgz'
+
+helm upgrade --install qr-code-gen-svc ./qr-code-gen-svc-0.2.0.tgz \
+  --set app.secretKeyBase="$QRCGS_SECRET_KEY_BASE" \
+  -n qrcgs \
+  --create-namespace
+```
+
+Don't add `--reuse-values`: it would carry over an `image.digest` set by an
+earlier `--set` and replace the release's own.
+
+Generate a secret key base once with `mix phx.gen.secret` and keep it with
+the others (`QRCGS_SECRET_KEY_BASE` above is a suggested name). The API keeps
+no sessions, so changing it later does no harm.
+
+To roll back, deploy an earlier release's package the same way, or
+`helm rollback qr-code-gen-svc -n qrcgs`.
+
+## Install or upgrade from a checkout
+
+For an image that isn't in a release, such as one built from `main`, pass
+its digest:
+
+```bash
+source ~/.config/devenvs/secret-key-bases.env
+
+export DIGEST=<sha256:... from a Build and sign image run's summary>
 
 helm upgrade --install qr-code-gen-svc ./charts/qr-code-gen-svc \
   --set image.digest="$DIGEST" \
@@ -27,19 +56,6 @@ helm upgrade --install qr-code-gen-svc ./charts/qr-code-gen-svc \
   -n qrcgs \
   --create-namespace
 ```
-
-Generate a secret key base once with `mix phx.gen.secret` and keep it with
-the others (`QRCGS_SECRET_KEY_BASE` above is a suggested name). The API keeps
-no sessions, so changing it later does no harm.
-
-To find the digest of the image a run pushed:
-
-```bash
-gh run list -R ciroque/qr-code-generator-service -w "Build and sign image"
-gh run view <run-id> -R ciroque/qr-code-generator-service --log | grep -m1 -oE 'sha256:[0-9a-f]{64}'
-```
-
-To roll back, `helm rollback qr-code-gen-svc -n qrcgs`, or upgrade with an earlier digest.
 
 ### Managing the Secret yourself
 
@@ -60,7 +76,7 @@ helm upgrade --install qr-code-gen-svc ./charts/qr-code-gen-svc \
 
 | Value | Default | |
 |---|---|---|
-| `image.digest` | *(required)* | `sha256:...` |
+| `image.digest` | *(required; set in release packages)* | `sha256:...` |
 | `app.secretKeyBase` | *(required unless `app.existingSecret`)* | |
 | `app.existingSecret` | `""` | Secret with key `secret-key-base` |
 | `host` | `qrcgs.stochastica.xyz` | Ingress rule, certificate and `QCGS_PHX_HOST` |

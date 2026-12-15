@@ -51,19 +51,18 @@ defmodule QrCodeGenSvc.Generator do
     caption = Keyword.get(opts, :caption)
     style = Keyword.get(opts, :style) || %Style{}
     level = level(style)
-    max = max_bytes(level)
 
-    cond do
-      byte_size(string_data) > max ->
-        {:error, {:too_large, max}}
-
-      true ->
-        with {:ok, matrix} <- Encoder.encode(string_data, level) do
-          with {:ok, svg} <- matrix |> Svg.render(style) |> add_caption(caption, style) do
-            to_format(svg, format)
-          end
-        end
+    with :ok <- fits(string_data, level),
+         {:ok, matrix} <- Encoder.encode(string_data, level),
+         {:ok, svg} <- matrix |> Svg.render(style) |> add_caption(caption, style) do
+      to_format(svg, format)
     end
+  end
+
+  # Refused before the encoder spends any time on it.
+  defp fits(data, level) do
+    max = max_bytes(level)
+    if byte_size(data) > max, do: {:error, {:too_large, max}}, else: :ok
   end
 
   @doc "The error correction a code in `style` uses: higher with a logo, which hides modules."

@@ -27,6 +27,49 @@
         <label class="inline"><input type="radio" name="format" value="png"> PNG</label>
       </fieldset>
 
+      <fieldset id="style-fields">
+        <legend>Style <span class="optional">(SVG only)</span></legend>
+
+        <div class="row">
+          <label for="shape">Modules
+            <select id="shape" name="shape">
+              <option value="square" selected>Square</option>
+              <option value="dots">Dots</option>
+              <option value="rounded">Rounded</option>
+              <option value="connected">Connected</option>
+            </select>
+          </label>
+          <label for="eyes">Corners
+            <select id="eyes" name="eyes">
+              <option value="square" selected>Square</option>
+              <option value="rounded">Rounded</option>
+              <option value="circle">Circle</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="row">
+          <label for="color">Colour
+            <input id="color" name="color" type="color" value="#000000">
+          </label>
+          <label for="gradient" class="check">
+            <input id="gradient" name="gradient" type="checkbox"> Gradient to
+            <input id="color2" name="color2" type="color" value="#880e4f"
+                   aria-label="Gradient end colour" disabled>
+          </label>
+          <label for="background">Background
+            <input id="background" name="background" type="color" value="#ffffff">
+          </label>
+        </div>
+
+        <label for="logo">Logo <span class="optional">(PNG or JPEG, up to 64 KiB)</span></label>
+        <div class="row">
+          <input id="logo" name="logo" type="file" accept="image/png,image/jpeg">
+          <button id="logo-clear" type="button" class="secondary" hidden>Remove logo</button>
+        </div>
+        <p class="hint">A logo hides part of the code, so the code holds less text.</p>
+      </fieldset>
+
       <button id="submit" type="submit">Create QR code</button>
     </form>
 

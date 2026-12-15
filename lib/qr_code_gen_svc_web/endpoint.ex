@@ -9,7 +9,8 @@ defmodule QrCodeGenSvcWeb.Endpoint do
     at: "/",
     from: :qr_code_gen_svc,
     gzip: false,
-    only: QrCodeGenSvcWeb.static_paths()
+    only: QrCodeGenSvcWeb.static_paths(),
+    headers: %{"x-content-type-options" => "nosniff"}
 
   # Code reloading can be explicitly enabled under the
   # :code_reloader configuration of your endpoint.

@@ -1,14 +1,53 @@
 defmodule QrCodeGenSvc.Scanner do
   @moduledoc """
   Decodes rendered QR codes with real tools, to prove a style still scans:
-  `rsvg-convert` rasterises SVG and `zbarimg` decodes the result.
+  `rsvg-convert` rasterises SVG, `zbarimg` decodes the result, and ImageMagick
+  measures pixels.
 
   Tests that use it are tagged `:scan`, and run only where both tools are
   installed (see `test/test_helper.exs`).
   """
 
   def available? do
-    System.find_executable("zbarimg") != nil and System.find_executable("rsvg-convert") != nil
+    Enum.all?(~w(zbarimg rsvg-convert magick), &System.find_executable/1)
+  end
+
+  @doc "A PNG's height in pixels."
+  def height(<<137, "PNG", 13, 10, 26, 10, _len::32, "IHDR", _w::32, h::32, _::binary>>), do: h
+
+  @doc """
+  How much ink a PNG has below row `top`: the mean darkness of that band,
+  0 for blank. Uses ImageMagick.
+  """
+  def ink_below(png, top) do
+    with_file(png, fn path ->
+      {out, 0} =
+        System.cmd("magick", [
+          path,
+          "-gravity",
+          "south",
+          "-crop",
+          "100%x#{height(png) - top}+0+0",
+          "-colorspace",
+          "gray",
+          "-format",
+          "%[fx:1-mean]",
+          "info:"
+        ])
+
+      out |> String.trim() |> String.to_float()
+    end)
+  end
+
+  defp with_file(png, fun) do
+    path = Path.join(System.tmp_dir!(), "qrcgs-ink-#{System.unique_integer([:positive])}.png")
+    File.write!(path, png)
+
+    try do
+      fun.(path)
+    after
+      File.rm(path)
+    end
   end
 
   @doc "Decodes an SVG or PNG image. Returns `{:ok, text}` or `{:error, output}`."

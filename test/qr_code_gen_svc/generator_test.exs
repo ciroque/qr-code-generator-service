@@ -28,10 +28,23 @@ defmodule QrCodeGenSvc.GeneratorTest do
     assert {:error, {:too_large, _}} = Generator.generate_qr_code(String.duplicate("é", 832))
   end
 
-  test "a style other than the default needs SVG" do
+  test "styles and captions work in both formats" do
     style = %QrCodeGenSvc.Style{shape: :dots}
-    assert {:error, :style_needs_svg} = Generator.generate_qr_code("hello", :png, style: style)
-    assert {:ok, "<svg" <> _} = Generator.generate_qr_code("hello", :svg, style: style)
+
+    assert {:ok, <<0x89, "PNG", _::binary>>} =
+             Generator.generate_qr_code("hello", :png, style: style, caption: "Hi")
+
+    assert {:ok, "<svg" <> _} =
+             Generator.generate_qr_code("hello", :svg, style: style, caption: "Hi")
+  end
+
+  test "a PNG with a caption is taller, by the caption band" do
+    {:ok, plain} = Generator.generate_qr_code("hello", :png)
+    {:ok, captioned} = Generator.generate_qr_code("hello", :png, caption: "Hi")
+
+    <<_::binary-size(16), w::32, h::32, _::binary>> = plain
+    <<_::binary-size(16), ^w::32, h2::32, _::binary>> = captioned
+    assert h2 > h
   end
 
   test "a caption takes the style's colours, the first of a gradient" do

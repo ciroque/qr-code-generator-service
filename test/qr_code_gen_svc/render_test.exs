@@ -114,11 +114,49 @@ defmodule QrCodeGenSvc.RenderTest do
   end
 
   describe "PNG" do
-    test "is a greyscale image the same size as the SVG", %{matrix: matrix} do
+    test "is the SVG rasterised, at the same pixel size", %{matrix: matrix} do
       pixels = (matrix.size + 8) * 10
 
-      assert <<137, "PNG", 13, 10, 26, 10, _len::32, "IHDR", ^pixels::32, ^pixels::32, 8, 0,
-               _::binary>> = Png.render(matrix)
+      assert {:ok,
+              <<137, "PNG", 13, 10, 26, 10, _len::32, "IHDR", ^pixels::32, ^pixels::32,
+                _::binary>>} =
+               Png.render(Svg.render(matrix))
+    end
+
+    test "renders a logo's inline image", %{matrix: matrix} do
+      {:ok, logo} =
+        QrCodeGenSvc.Render.Logo.validate(
+          Base.encode64(File.read!("test/support/fixtures/logo.png"))
+        )
+
+      assert {:ok, <<137, "PNG", _::binary>>} = Png.render(Svg.render(matrix, %Style{logo: logo}))
+    end
+
+    test "refuses an SVG that references anything but an inline PNG or JPEG" do
+      for href <- [
+            "../secret.png",
+            "/etc/passwd",
+            "file:///etc/passwd",
+            "http://169.254.169.254/latest",
+            "data:image/svg+xml;base64,PHN2Zy8+",
+            "#fragment"
+          ] do
+        for attr <- ["href", "xlink:href", "HREF"] do
+          svg = ~s(<svg xmlns="http://www.w3.org/2000/svg"><image #{attr}="#{href}"/></svg>)
+          assert Png.render(svg) == {:error, :external_reference}, "#{attr}=#{href}"
+        end
+      end
+
+      svg = ~s(<svg xmlns="http://www.w3.org/2000/svg"><image href='/etc/passwd'/></svg>)
+      assert Png.render(svg) == {:error, :external_reference}
+
+      # Entities decode inside attribute values, so they must not slip past.
+      for svg <- [
+            ~s(<svg xmlns="http://www.w3.org/2000/svg"><image href="&#46;&#46;/secret.png"/></svg>),
+            ~s(<!DOCTYPE svg [<!ENTITY p "/etc/passwd">]><svg xmlns="http://www.w3.org/2000/svg"><image href="&p;"/></svg>)
+          ] do
+        assert Png.render(svg) == {:error, :external_reference}
+      end
     end
   end
 
@@ -133,6 +171,40 @@ defmodule QrCodeGenSvc.RenderTest do
           assert {shape, Scanner.decode(svg)} == {shape, {:ok, data}}
         end
       end
+    end
+
+    test "every style scans as PNG too" do
+      {:ok, logo} =
+        QrCodeGenSvc.Render.Logo.validate(
+          Base.encode64(File.read!("test/support/fixtures/logo.png"))
+        )
+
+      data = "https://example.com/png"
+
+      for shape <- Shape.names(), eyes <- QrCodeGenSvc.Render.Eyes.names() do
+        style = %Style{
+          shape: shape,
+          eyes: eyes,
+          gradient: ["#1a237e", "#880e4f"],
+          background: "#fff8e1",
+          logo: logo
+        }
+
+        {:ok, png} =
+          QrCodeGenSvc.Generator.generate_qr_code(data, :png, style: style, caption: "Scan me")
+
+        assert {shape, eyes, Scanner.decode(png)} == {shape, eyes, {:ok, data}}
+      end
+    end
+
+    test "a PNG caption is drawn, with the bundled font" do
+      {:ok, with_caption} =
+        QrCodeGenSvc.Generator.generate_qr_code("hello", :png, caption: "Scan me")
+
+      {:ok, without} = QrCodeGenSvc.Generator.generate_qr_code("hello", :png)
+
+      # The caption band is the part of the image below the code.
+      assert Scanner.ink_below(with_caption, Scanner.height(without)) > 0.01
     end
 
     test "colours and gradients scan" do
@@ -168,8 +240,11 @@ defmodule QrCodeGenSvc.RenderTest do
         data = unquote(data)
         {:ok, matrix} = Encoder.encode(data, :quartile)
 
-        assert Scanner.decode(Svg.render(matrix)) == {:ok, data}
-        assert Scanner.decode(Png.render(matrix)) == {:ok, data}
+        svg = Svg.render(matrix)
+        {:ok, png} = Png.render(svg)
+
+        assert Scanner.decode(svg) == {:ok, data}
+        assert Scanner.decode(png) == {:ok, data}
       end
     end
   end

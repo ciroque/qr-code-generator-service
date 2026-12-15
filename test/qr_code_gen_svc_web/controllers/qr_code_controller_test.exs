@@ -138,16 +138,20 @@ defmodule QrCodeGenSvcWeb.QrCodeControllerTest do
       assert response(conn, 200) =~ ">Scan me</text>"
     end
 
-    test "rejects a caption with PNG output", %{conn: conn} do
-      for {accept, params} <- [
-            {"application/json", %{data: "hello", caption: "x", format: "png"}},
-            {"image/png", %{data: "hello", caption: "x"}}
-          ] do
-        conn = conn |> put_req_header("accept", accept) |> post(~p"/api/qr-code", params)
+    test "adds a caption to PNG output too", %{conn: conn} do
+      body =
+        conn
+        |> post(~p"/api/qr-code", %{data: "hello", caption: "x", format: "png"})
+        |> json_response(200)
 
-        assert %{"error" => "caption is only available for SVG output"} =
-                 json_response(conn, 400)
-      end
+      assert <<0x89, "PNG", _::binary>> = Base.decode64!(body["qr_code"])
+
+      conn =
+        build_conn()
+        |> put_req_header("accept", "image/png")
+        |> post(~p"/api/qr-code", %{data: "hello", caption: "x"})
+
+      assert <<0x89, "PNG", _::binary>> = response(conn, 200)
     end
 
     test "rejects an invalid caption", %{conn: conn} do
@@ -259,11 +263,14 @@ defmodule QrCodeGenSvcWeb.QrCodeControllerTest do
       assert %{"format" => "png"} = body
     end
 
-    test "is only for SVG", %{conn: conn} do
+    test "works for PNG too", %{conn: conn} do
       conn =
-        post(conn, ~p"/api/qr-code", %{data: "hello", format: "png", style: %{shape: "dots"}})
+        conn
+        |> put_req_header("accept", "image/png")
+        |> post(~p"/api/qr-code", %{data: "hello", style: %{shape: "dots", logo: @logo}})
 
-      assert %{"error" => "style is only available for SVG output"} = json_response(conn, 400)
+      assert response_content_type(conn, :png) =~ "image/png"
+      assert <<0x89, "PNG", _::binary>> = response(conn, 200)
     end
 
     test "reports what is wrong with a style", %{conn: conn} do

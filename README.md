@@ -20,12 +20,16 @@ The `Accept` header decides the shape of the response:
 
 | `Accept` | Response body |
 |---|---|
-| `application/json`, `*/*` or none | `{"format": "svg", "qr_code": "<svg …>"}`, or for PNG `{"format": "png", "qr_code": "<base64>"}` |
+| `application/json`, `*/*` or none | `{"format": "svg", "qr_code": "<svg …>", "version": "0.1.0"}`, or for PNG `{"format": "png", "qr_code": "<base64>", "version": …}` |
 | `image/png` | the PNG itself |
 | `image/svg+xml` | the SVG itself |
 
 `format` and an image `Accept` header may both be given if they agree.
 Responses carry `Vary: Accept`.
+
+`version` is the service's version (from `mix.exs`). Every API response,
+raw images and errors included, also carries it in an `x-app-version`
+header. `GET /api/qr-code` returns `{"status": "ok", "version": …}`.
 
 Errors are JSON, `{"error": "…"}`:
 

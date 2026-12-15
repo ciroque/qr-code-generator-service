@@ -1,18 +1,75 @@
-# QrCodeGenSvc
+# QR Code Generation Service
 
-To start your Phoenix server:
+A stateless Phoenix JSON API that turns data into QR codes, as SVG or PNG.
+Deployed at `https://qrcgs.stochastica.xyz` with the Helm chart in
+[`charts/qr-code-gen-svc`](charts/qr-code-gen-svc/README.md).
 
-  * Run `mix setup` to install and setup dependencies
-  * Start Phoenix endpoint with `mix phx.server` or inside IEx with `iex -S mix phx.server`
+## API
 
-Now you can visit [`localhost:4000`](http://localhost:4000) from your browser.
+### `POST /api/qr-code`
 
-Ready to run in production? Please [check our deployment guides](https://hexdocs.pm/phoenix/deployment.html).
+Request body (JSON):
 
-## Learn more
+| Field | | |
+|---|---|---|
+| `data` | required | What to encode: a string, number, or any JSON value (objects and arrays are encoded as JSON text). At most 1,663 bytes. |
+| `format` | optional | `"svg"` (default) or `"png"` |
 
-  * Official website: https://www.phoenixframework.org/
-  * Guides: https://hexdocs.pm/phoenix/overview.html
-  * Docs: https://hexdocs.pm/phoenix
-  * Forum: https://elixirforum.com/c/phoenix-forum
-  * Source: https://github.com/phoenixframework/phoenix
+The `Accept` header decides the shape of the response:
+
+| `Accept` | Response body |
+|---|---|
+| `application/json`, `*/*` or none | `{"format": "svg", "qr_code": "<svg …>"}`, or for PNG `{"format": "png", "qr_code": "<base64>"}` |
+| `image/png` | the PNG itself |
+| `image/svg+xml` | the SVG itself |
+
+`format` and an image `Accept` header may both be given if they agree.
+Responses carry `Vary: Accept`.
+
+Errors are JSON, `{"error": "…"}`:
+
+| Status | When |
+|---|---|
+| 400 | `data` missing or empty; unknown `format`; `format` conflicts with `Accept` |
+| 406 | `Accept` names nothing the API can return (e.g. `text/html` alone) |
+| 413 | `data` over 1,663 bytes, or a request body over 16 KB |
+| 422 | `data` couldn't be encoded |
+
+### Examples
+
+```bash
+# PNG file
+curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
+  -H 'content-type: application/json' -H 'accept: image/png' \
+  -d '{"data":"https://example.com"}' -o qr.png
+
+# SVG file
+curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
+  -H 'content-type: application/json' -H 'accept: image/svg+xml' \
+  -d '{"data":"https://example.com"}' -o qr.svg
+
+# JSON with a base64 PNG
+curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
+  -H 'content-type: application/json' \
+  -d '{"data":"https://example.com","format":"png"}' \
+  | jq -r .qr_code | base64 -d > qr.png
+```
+
+### Probes
+
+`GET /api/probez/startz`, `/api/probez/livez` and `/api/probez/readyz`
+return `{"status": "OK"}`.
+
+## Development
+
+```bash
+mix setup          # fetch dependencies
+mix phx.server     # http://localhost:4000
+mix test
+mix credo --all
+mix dialyzer
+```
+
+In production the app reads `SECRET_KEY_BASE`, `QCGS_PHX_HOST` (default
+`qcgs.ciroque.solutions`) and `QCGS_PORT` (default `7117`); see
+`config/runtime.exs`.

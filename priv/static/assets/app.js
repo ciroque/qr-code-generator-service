@@ -22,7 +22,6 @@
   const result = $("result");
   const image = $("qr-image");
   const download = $("download");
-  const styleFields = $("style-fields");
   const gradient = $("gradient");
   const color2 = $("color2");
   const logo = $("logo");
@@ -38,12 +37,9 @@
   function updateForm() {
     const bytes = encoder.encode(data.value).length;
     const max = maxBytes();
-    const svg = format() === "svg";
     count.textContent = bytes;
     $("data-max").textContent = max;
     count.parentElement.classList.toggle("over", bytes > max);
-    caption.disabled = !svg;
-    styleFields.disabled = !svg;
     color2.disabled = !gradient.checked;
     logoClear.hidden = logoBase64 === null;
     submit.disabled = data.value.trim() === "" || bytes > max;
@@ -122,10 +118,8 @@
 
     const fmt = format();
     const body = { data: data.value, format: fmt };
-    if (fmt === "svg") {
-      if (caption.value.trim() !== "") body.caption = caption.value;
-      body.style = style();
-    }
+    if (caption.value.trim() !== "") body.caption = caption.value;
+    body.style = style();
 
     try {
       const response = await fetch("/api/qr-code", {

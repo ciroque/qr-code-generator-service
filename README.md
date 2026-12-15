@@ -14,6 +14,7 @@ Request body (JSON):
 |---|---|---|
 | `data` | required | What to encode: a string, number, or any JSON value (objects and arrays are encoded as JSON text). At most 1,663 bytes. |
 | `format` | optional | `"svg"` (default) or `"png"` |
+| `caption` | optional | A line of text printed under the code, SVG only. Up to 100 characters, no line breaks; long captions wrap onto up to three lines. |
 
 The `Accept` header decides the shape of the response:
 
@@ -30,7 +31,7 @@ Errors are JSON, `{"error": "…"}`:
 
 | Status | When |
 |---|---|
-| 400 | `data` missing or empty; unknown `format`; `format` conflicts with `Accept` |
+| 400 | `data` missing or empty; unknown `format`; `format` conflicts with `Accept`; invalid `caption`, or `caption` with PNG |
 | 406 | `Accept` names nothing the API can return (e.g. `text/html` alone) |
 | 413 | `data` over 1,663 bytes, or a request body over 16 KB |
 | 422 | `data` couldn't be encoded |
@@ -47,6 +48,11 @@ curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
 curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
   -H 'content-type: application/json' -H 'accept: image/svg+xml' \
   -d '{"data":"https://example.com"}' -o qr.svg
+
+# SVG with a caption under the code
+curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
+  -H 'content-type: application/json' -H 'accept: image/svg+xml' \
+  -d '{"data":"https://example.com","caption":"Scan for the menu"}' -o qr.svg
 
 # JSON with a base64 PNG
 curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \

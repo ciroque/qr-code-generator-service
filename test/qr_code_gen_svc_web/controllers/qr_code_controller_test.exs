@@ -116,6 +116,42 @@ defmodule QrCodeGenSvcWeb.QrCodeControllerTest do
       end
     end
 
+    test "adds a caption to SVG in JSON", %{conn: conn} do
+      body =
+        conn
+        |> post(~p"/api/qr-code", %{data: "hello", caption: "Scan for the menu"})
+        |> json_response(200)
+
+      assert %{"format" => "svg", "qr_code" => svg} = body
+      assert svg =~ ">Scan for the menu</text>"
+    end
+
+    test "adds a caption to raw SVG", %{conn: conn} do
+      conn =
+        conn
+        |> put_req_header("accept", "image/svg+xml")
+        |> post(~p"/api/qr-code", %{data: "hello", caption: "Scan me"})
+
+      assert response(conn, 200) =~ ">Scan me</text>"
+    end
+
+    test "rejects a caption with PNG output", %{conn: conn} do
+      for {accept, params} <- [
+            {"application/json", %{data: "hello", caption: "x", format: "png"}},
+            {"image/png", %{data: "hello", caption: "x"}}
+          ] do
+        conn = conn |> put_req_header("accept", accept) |> post(~p"/api/qr-code", params)
+
+        assert %{"error" => "caption is only available for SVG output"} =
+                 json_response(conn, 400)
+      end
+    end
+
+    test "rejects an invalid caption", %{conn: conn} do
+      conn = post(conn, ~p"/api/qr-code", %{data: "hello", caption: "two\nlines"})
+      assert %{"error" => "caption must be a single line of text"} = json_response(conn, 400)
+    end
+
     test "rejects a request without data", %{conn: conn} do
       assert %{"error" => _} = conn |> post(~p"/api/qr-code", %{}) |> json_response(400)
     end

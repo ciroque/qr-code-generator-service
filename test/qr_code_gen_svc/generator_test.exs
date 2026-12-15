@@ -27,4 +27,10 @@ defmodule QrCodeGenSvc.GeneratorTest do
     # 832 two-byte characters = 1664 bytes
     assert {:error, {:too_large, _}} = Generator.generate_qr_code(String.duplicate("é", 832))
   end
+
+  test "a style other than the default needs SVG" do
+    style = %QrCodeGenSvc.Style{shape: :dots}
+    assert {:error, :style_needs_svg} = Generator.generate_qr_code("hello", :png, style: style)
+    assert {:ok, "<svg" <> _} = Generator.generate_qr_code("hello", :svg, style: style)
+  end
 end

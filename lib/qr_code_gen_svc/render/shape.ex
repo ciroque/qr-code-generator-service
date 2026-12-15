@@ -12,14 +12,17 @@ defmodule QrCodeGenSvc.Render.Shape do
 
   @callback path([Matrix.cell()], (integer(), integer() -> boolean())) :: iodata()
 
-  @shapes %{
-    square: QrCodeGenSvc.Render.Shape.Square
-  }
+  @shapes [
+    square: QrCodeGenSvc.Render.Shape.Square,
+    dots: QrCodeGenSvc.Render.Shape.Dots,
+    rounded: QrCodeGenSvc.Render.Shape.Rounded,
+    connected: QrCodeGenSvc.Render.Shape.Connected
+  ]
 
   @doc "The shape names, in the order the API lists them."
-  def names, do: [:square]
+  def names, do: Keyword.keys(@shapes)
 
   @doc "The module implementing `name`."
   @spec module(atom()) :: module()
-  def module(name), do: Map.fetch!(@shapes, name)
+  def module(name), do: Keyword.fetch!(@shapes, name)
 end

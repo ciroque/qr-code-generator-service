@@ -118,7 +118,10 @@
 
     const fmt = format();
     const body = { data: data.value, format: fmt };
-    if (caption.value.trim() !== "") body.caption = caption.value;
+    if (caption.value.trim() !== "") {
+      body.caption = caption.value;
+      body.font = $("font").value;
+    }
     body.style = style();
 
     try {

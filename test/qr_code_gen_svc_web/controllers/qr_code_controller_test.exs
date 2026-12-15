@@ -154,6 +154,20 @@ defmodule QrCodeGenSvcWeb.QrCodeControllerTest do
       assert <<0x89, "PNG", _::binary>> = response(conn, 200)
     end
 
+    test "sets the caption in the font asked for", %{conn: conn} do
+      body =
+        conn
+        |> post(~p"/api/qr-code", %{data: "hello", caption: "Scan me", font: "serif"})
+        |> json_response(200)
+
+      assert body["qr_code"] =~ ~s(font-family="'DejaVu Serif', serif")
+    end
+
+    test "rejects an unknown font", %{conn: conn} do
+      conn = post(conn, ~p"/api/qr-code", %{data: "hello", caption: "x", font: "comic"})
+      assert %{"error" => "font must be one of: " <> _} = json_response(conn, 400)
+    end
+
     test "rejects an invalid caption", %{conn: conn} do
       conn = post(conn, ~p"/api/qr-code", %{data: "hello", caption: "two\nlines"})
       assert %{"error" => "caption must be a single line of text"} = json_response(conn, 400)

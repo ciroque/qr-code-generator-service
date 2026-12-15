@@ -27,6 +27,7 @@ Request body (JSON):
 | `data` | required | What to encode: a string, number, or any JSON value (objects and arrays are encoded as JSON text). At most 1,663 bytes, or 1,273 with a logo. |
 | `format` | optional | `"svg"` (default) or `"png"` |
 | `caption` | optional | A line of text printed under the code. Up to 100 characters, no line breaks; long captions wrap onto up to three lines. |
+| `font` | optional | The caption's font: `"sans"` (DejaVu Sans, default), `"serif"` (DejaVu Serif), `"mono"` (DejaVu Sans Mono), `"inter"` (Inter), `"oswald"` (Oswald, condensed) or `"pacifico"` (Pacifico, script). Has no effect without a caption. |
 | `style` | optional | How the code looks: an object with the fields below, all optional. |
 
 `style` fields:
@@ -46,6 +47,14 @@ of at least 4.5:1. A logo covers about a fifth of the code's width. The
 code then uses the highest error correction (about 30% can be lost and
 still scan), so it holds less data. A caption takes the code's colour (a
 gradient's first) and background.
+
+A PNG caption is drawn in the chosen font exactly. An SVG caption only
+names the font, followed by a generic family (`'Pacifico', cursive`), so a
+viewer without that font installed shows a similar one of its own. Oswald
+and Pacifico lack Greek and some accented Latin letters; a PNG caption
+that needs them is drawn in DejaVu Sans. Wherever a caption may be drawn
+in a wider font than the one chosen (in SVG, or with such letters), it is
+sized to fit DejaVu Sans, so it is never cut off.
 
 The `Accept` header decides the shape of the response:
 
@@ -89,6 +98,11 @@ curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
 curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
   -H 'content-type: application/json' -H 'accept: image/svg+xml' \
   -d '{"data":"https://example.com","caption":"Scan for the menu"}' -o qr.svg
+
+# PNG with a caption in a script font
+curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
+  -H 'content-type: application/json' -H 'accept: image/png' \
+  -d '{"data":"https://example.com","caption":"Scan for the menu","font":"pacifico"}' -o qr.png
 
 # Styled SVG: connected modules, round corners, a gradient and a logo
 curl -s -X POST https://qrcgs.stochastica.xyz/api/qr-code \
@@ -162,8 +176,11 @@ The [`qr_code`](https://hex.pm/packages/qr_code) library only encodes:
 - A PNG is the finished SVG, caption included, rasterised by
   [resvg](https://hex.pm/packages/resvg) in `QrCodeGenSvc.Render.Png`.
   So both formats look the same.
-  - Text uses the bundled DejaVu Sans (`priv/fonts`), because the runtime
-    image has no fonts.
+  - Text uses only the fonts bundled in `priv/fonts`, because the runtime
+    image has no fonts. `QrCodeGenSvc.Font` lists them, with the
+    measurements the caption layout uses. To add a font, put its file and
+    licence in `priv/fonts` and an entry in `Font`; a page test fails until
+    the web form offers it too.
   - resvg will read any file an `href` names, so `Render.Png` refuses any
     SVG whose references aren't an inline PNG or JPEG.
 

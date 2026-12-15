@@ -1,9 +1,21 @@
 defmodule QrCodeGenSvc.CaptionTest do
   use ExUnit.Case, async: true
 
-  alias QrCodeGenSvc.Caption
+  alias QrCodeGenSvc.{Caption, Font}
 
   @svg ~s(<svg width="290" height="290" xmlns="http://www.w3.org/2000/svg"><rect/></svg>)
+  @two_lines "Scan here for the menu and today's specials"
+
+  defp font_size({:ok, svg}),
+    do:
+      Regex.run(~r/font-size="([\d.]+)"/, svg, capture: :all_but_first)
+      |> hd()
+      |> String.to_float()
+
+  defp line_gap(svg) do
+    [a, b | _] = Regex.scan(~r/<text x="[\d.]+" y="([\d.]+)"/, svg, capture: :all_but_first)
+    String.to_float(hd(b)) - String.to_float(hd(a))
+  end
 
   describe "validate/1" do
     test "treats missing, empty and blank captions as none" do
@@ -89,6 +101,45 @@ defmodule QrCodeGenSvc.CaptionTest do
       {:ok, out} = Caption.add(@svg, String.slice(caption, 0, Caption.max_length()))
 
       assert length(Regex.scan(~r/<text /, out)) <= 3
+    end
+
+    test "names DejaVu Sans by default, then the generic family" do
+      assert {:ok, out} = Caption.add(@svg, "Scan me")
+      assert out =~ ~s(font-family="'DejaVu Sans', sans-serif")
+    end
+
+    test "sets the caption in the font asked for" do
+      assert {:ok, out} = Caption.add(@svg, "Scan me", font: Font.get!(:pacifico))
+      assert out =~ ~s(font-family="'Pacifico', cursive")
+    end
+
+    test "sizes and spaces text by the font's measurements" do
+      text = String.duplicate("menu ", 6)
+
+      size = fn font, text ->
+        font_size(Caption.add(@svg, text, font: Font.get!(font), format: :png))
+      end
+
+      # Oswald is condensed: in a PNG the same text fits at a larger size...
+      assert size.(:oswald, text) > size.(:sans, text)
+
+      # ...unless it has a letter Oswald lacks, drawn in DejaVu Sans instead.
+      greek = String.duplicate("μενού ", 6)
+      assert size.(:oswald, greek) == size.(:sans, greek)
+
+      # Pacifico's tall swashes get more room between lines.
+      {:ok, sans} = Caption.add(@svg, @two_lines)
+      {:ok, script} = Caption.add(@svg, @two_lines, font: Font.get!(:pacifico))
+      assert line_gap(script) / font_size({:ok, script}) > line_gap(sans) / font_size({:ok, sans})
+    end
+
+    test "sizes SVG text for a viewer that lacks the font" do
+      text = String.duplicate("menu ", 6)
+
+      for name <- [:inter, :oswald, :pacifico] do
+        {:ok, out} = Caption.add(@svg, text, font: Font.get!(name))
+        assert {name, font_size({:ok, out})} == {name, font_size(Caption.add(@svg, text))}
+      end
     end
 
     test "refuses SVG it doesn't recognise" do

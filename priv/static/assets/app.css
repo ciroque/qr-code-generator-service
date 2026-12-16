@@ -36,6 +36,9 @@
   --pink: #f4a6b8;
   --field: #ffffff;
   --error-bg: #ffe3e6;
+  /* Focus rings need 3:1 against the card and page: teal is about 5.5:1
+     on cream, where mustard would be under 2:1. */
+  --focus: #0b6e70;
   --sign-shadow: 3px 3px 0 var(--aqua);
 
   --display: "Pacifico", "Brush Script MT", cursive;
@@ -59,6 +62,7 @@
     --pink: #ff8fab;
     --field: #1b2042;
     --error-bg: #3a1f3a;
+    --focus: #ffc857;
     /* A neon sign rather than a painted one. */
     --sign-shadow: 0 0 4px #ff5a6e, 0 0 14px #ff5a6e, 0 0 28px rgb(255 90 110 / .55);
   }
@@ -266,7 +270,7 @@ input:disabled,
 select:disabled { opacity: .45; cursor: not-allowed; }
 
 :focus-visible {
-  outline: 3px solid var(--mustard);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 

@@ -42,6 +42,7 @@ defmodule QrCodeGenSvcWeb.PageControllerTest do
       assert csp =~ "default-src 'none'"
       assert csp =~ "script-src 'self';"
       assert csp =~ "img-src 'self' blob:"
+      assert csp =~ "font-src 'self'"
       assert csp =~ "frame-ancestors 'none'"
       refute csp =~ "unsafe-inline"
 
@@ -69,6 +70,43 @@ defmodule QrCodeGenSvcWeb.PageControllerTest do
         assert content_type =~ type
         assert get_resp_header(conn, "x-content-type-options") == ["nosniff"]
       end
+    end
+
+    test "serves the page's fonts and images", %{conn: conn} do
+      for {path, type} <- [
+            {"/fonts/Pacifico-Regular.woff2", "font/woff2"},
+            {"/fonts/Oswald.woff2", "font/woff2"},
+            {"/images/starburst.svg", "image/svg+xml"}
+          ] do
+        conn = get(conn, path)
+
+        assert conn.status == 200, path
+        assert [content_type] = get_resp_header(conn, "content-type")
+        assert content_type =~ type
+        assert get_resp_header(conn, "x-content-type-options") == ["nosniff"]
+      end
+    end
+
+    test "every file the stylesheet and page refer to is served", %{conn: conn} do
+      static = Application.app_dir(:qr_code_gen_svc, "priv/static")
+      css = File.read!(Path.join(static, "assets/app.css"))
+      html = File.read!(Path.join(static, "index.html"))
+
+      paths =
+        Regex.scan(~r{url\("(/[^"]+)"\)}, css, capture: :all_but_first) ++
+          Regex.scan(~r{(?:href|src)="(/[^"]+)"}, html, capture: :all_but_first)
+
+      assert length(paths) >= 5
+
+      for [path] <- paths do
+        assert get(conn, path).status == 200, "#{path} is not served"
+      end
+    end
+
+    test "the web fonts ship with their licences" do
+      fonts = Application.app_dir(:qr_code_gen_svc, "priv/static/fonts")
+      assert File.exists?(Path.join(fonts, "LICENSE-Pacifico.txt"))
+      assert File.exists?(Path.join(fonts, "LICENSE-Oswald.txt"))
     end
 
     test "the script's limits match the server's" do

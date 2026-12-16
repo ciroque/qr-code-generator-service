@@ -34,6 +34,20 @@
 
   const maxBytes = () => (logoBase64 ? MAX_BYTES_WITH_LOGO : MAX_BYTES);
 
+  // The download's name: the caption, when there is one, made safe for
+  // every desktop file system (no path separators, reserved characters,
+  // control characters or trailing dots), else "qr-code".
+  function fileName(text, fmt) {
+    const cleaned = text
+      .normalize("NFC")
+      .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, "-")
+      .replace(/\s+/g, " ");
+    // Cut by code point, so an emoji is never split, then trim the ends.
+    const base = Array.from(cleaned).slice(0, 100).join("")
+      .replace(/^[\s.-]+|[\s.-]+$/g, "");
+    return `${base || "qr-code"}.${fmt}`;
+  }
+
   function updateForm() {
     const bytes = encoder.encode(data.value).length;
     const max = maxBytes();
@@ -118,6 +132,8 @@
 
     const fmt = format();
     const body = { data: data.value, format: fmt };
+    // Taken now, so the name matches the image even if the field changes.
+    const name = fileName(caption.value, fmt);
     if (caption.value.trim() !== "") {
       body.caption = caption.value;
       body.font = $("font").value;
@@ -144,7 +160,7 @@
       objectUrl = URL.createObjectURL(blob);
       image.src = objectUrl;
       download.href = objectUrl;
-      download.download = `qr-code.${fmt}`;
+      download.download = name;
       result.hidden = false;
     } catch (_) {
       showError("Couldn't reach the service. Check your connection and try again.");

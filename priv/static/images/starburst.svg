@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- A 1950s "atomic" starburst, used as a CSS mask, so its colour comes from the stylesheet. -->
+  <polygon points="50.0,0.0 54.2,45.8 100.0,50.0 54.2,54.2 50.0,100.0 45.8,54.2 0.0,50.0 45.8,45.8" fill="#000"/>
+  <polygon points="71.2,28.8 55.0,50.0 71.2,71.2 50.0,55.0 28.8,71.2 45.0,50.0 28.8,28.8 50.0,45.0" fill="#000"/>
+  <circle cx="50" cy="50" r="5" fill="#000"/>
+</svg>

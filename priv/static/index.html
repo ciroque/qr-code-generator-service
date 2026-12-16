@@ -4,12 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>QR Code Generator</title>
+  <link rel="preload" href="/fonts/Pacifico-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/Oswald.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/app.css">
   <script src="/assets/app.js" defer></script>
 </head>
 <body>
   <main>
-    <h1>QR Code Generator</h1>
+    <header class="marquee">
+      <h1>QR Code Generator</h1>
+      <p class="tagline">Fresh codes, made to order</p>
+    </header>
 
     <form id="qr-form" novalidate>
       <label for="data">Text or link to encode</label>

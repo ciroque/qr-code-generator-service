@@ -7,14 +7,15 @@ defmodule QrCodeGenSvcWeb.Router do
     plug QrCodeGenSvcWeb.Plugs.VersionHeader
   end
 
-  # The form's page. Its script and styles are files under /assets, so the
-  # policy allows no inline code; the generated image is shown from a
-  # blob: URL.
+  # The form's page. Its script and styles are files under /assets, and its
+  # fonts and images under /fonts and /images, so the policy allows no
+  # inline code; the generated image is shown from a blob: URL.
   @content_security_policy Enum.join(
                              [
                                "default-src 'none'",
                                "script-src 'self'",
                                "style-src 'self'",
+                               "font-src 'self'",
                                "img-src 'self' blob:",
                                "connect-src 'self'",
                                "form-action 'self'",

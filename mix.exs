@@ -20,7 +20,7 @@ defmodule QrCodeGenSvc.MixProject do
   def application do
     [
       mod: {QrCodeGenSvc.Application, []},
-      extra_applications: [:logger, :runtime_tools]
+      extra_applications: [:logger, :runtime_tools, :crypto]
     ]
   end
 
@@ -40,7 +40,7 @@ defmodule QrCodeGenSvc.MixProject do
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.4"},
       {:phoenix, "~> 1.8"},
-      {:qr_code, "~> 3.2"},
+      {:qr_code, "~> 3.2", only: :test},
       {:resvg, "~> 0.6.0"},
       {:telemetry_metrics, "~> 1.1"},
       {:telemetry_poller, "~> 1.3"}

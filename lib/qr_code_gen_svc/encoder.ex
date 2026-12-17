@@ -3,8 +3,8 @@ defmodule QrCodeGenSvc.Encoder do
   Turns bytes into a `QrCodeGenSvc.Matrix`.
 
   The port side of an adapter: the rest of the service depends on this
-  behaviour, never on a QR library directly. The adapter in use is
-  `QrCodeGenSvc.Encoder.QRCodeLibrary`, unless the `:encoder` key of the
+  behaviour, never on an encoder directly. The adapter in use is
+  `QrCodeGenSvc.Encoder.Builtin`, unless the `:encoder` key of the
   `:qr_code_gen_svc` application config names another.
   """
 
@@ -22,7 +22,7 @@ defmodule QrCodeGenSvc.Encoder do
   @adapter Application.compile_env(
              :qr_code_gen_svc,
              :encoder,
-             QrCodeGenSvc.Encoder.QRCodeLibrary
+             QrCodeGenSvc.Encoder.Builtin
            )
 
   @doc "Encodes `data` with the configured adapter."

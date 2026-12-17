@@ -2,16 +2,13 @@ defmodule QrCodeGenSvc.EncoderTest do
   use ExUnit.Case, async: true
 
   alias QrCodeGenSvc.{Encoder, Matrix}
+  alias QrCodeGenSvc.Encoder.Builtin
 
-  test "the adapter gives the library's modules unchanged" do
-    {:ok, %QRCode.QR{matrix: rows}} = QRCode.create("hello", :quartile)
-    {:ok, matrix} = Encoder.encode("hello", :quartile)
+  test "encodes with the builtin adapter" do
+    assert Encoder.encode("hello", :quartile) ==
+             Builtin.encode("hello", :quartile)
 
-    assert matrix.size == length(rows)
-
-    for {row, y} <- Enum.with_index(rows), {value, x} <- Enum.with_index(row) do
-      assert Matrix.dark?(matrix, x, y) == (value == 1)
-    end
+    {:ok, %Matrix{size: 21}} = Encoder.encode("hello", :quartile)
   end
 
   test "a higher level of error correction needs a bigger code" do

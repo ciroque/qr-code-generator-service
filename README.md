@@ -161,11 +161,14 @@ installed. Otherwise they are skipped, as in CI.
 
 ### How codes are drawn
 
-The [`qr_code`](https://hex.pm/packages/qr_code) library only encodes:
-
-- `QrCodeGenSvc.Encoder` is a behaviour, and
-  `QrCodeGenSvc.Encoder.QRCodeLibrary` adapts the library's result into our
-  own `QrCodeGenSvc.Matrix`.
+- `QrCodeGenSvc.Encoder` is a behaviour. Its adapter,
+  `QrCodeGenSvc.Encoder.Builtin`, is the service's own encoder (byte mode,
+  versions 1–40). It produces our own `QrCodeGenSvc.Matrix`.
+  - It replaced the [`qr_code`](https://hex.pm/packages/qr_code) library,
+    which was 10–20× slower. It makes the same codes module for module, but
+    draws two timing modules, (6, 8) and (8, 6), dark as the standard says.
+  - The tests keep the library as a reference, so it is a test-only
+    dependency.
 - `QrCodeGenSvc.Render.Svg` draws that matrix. Each module shape is a
   `QrCodeGenSvc.Render.Shape` strategy.
   `Render.Eyes`, `Render.Fill` and `Render.Logo` add the corners, colours

@@ -36,7 +36,7 @@ defmodule QrCodeGenSvc.Render.Svg do
       Fill.defs(style, size),
       ~s|<rect width="#{total}" height="#{total}" fill="#{style.background}"/>|,
       ~s|<g transform="translate(#{@quiet_zone} #{@quiet_zone})" fill="#{Fill.paint(style)}">|,
-      ~s|<path d="|,
+      data_path_open(style),
       Shape.module(style.shape).path(data, dark?),
       ~s|"/><path fill-rule="evenodd" d="|,
       Eyes.path(matrix, style.eyes),
@@ -45,6 +45,11 @@ defmodule QrCodeGenSvc.Render.Svg do
       ~s|</g></svg>|
     ])
   end
+
+  # Square modules sit on whole pixels, so antialiasing adds nothing to them
+  # but time: crispEdges draws the same pixels faster.
+  defp data_path_open(%Style{shape: :square}), do: ~s|<path shape-rendering="crispEdges" d="|
+  defp data_path_open(%Style{}), do: ~s|<path d="|
 
   defp without_logo_area(cells, %Style{logo: nil}, _size), do: cells
 

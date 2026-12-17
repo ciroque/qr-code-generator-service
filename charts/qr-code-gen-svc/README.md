@@ -88,6 +88,9 @@ helm upgrade --install qr-code-gen-svc ./charts/qr-code-gen-svc \
 | `rateLimit.average` / `period` / `burst` | `3` / `1m` / `3` | 3 at once, then refilled at 3 a minute |
 | `certificate.enabled` | `true` | cert-manager, `letsencrypt-dns` ClusterIssuer |
 | `service.targetPort` | `7117` | Passed to the app as `QCGS_PORT` |
+| `app.maxConcurrent` | `""` (one per scheduler) | QR codes a pod makes at once; past that, `503` with `Retry-After` |
+| `app.erlFlags` | `+S 2:2 +SDcpu 2:2 +sbwt none ...` | `ERL_FLAGS` for the VM: schedulers sized to the CPU limit, no spinning |
+| `resources.limits.memory` | `512Mi` | Room for two generations at their 64 MB heap cap |
 
 ## Rate limiting
 

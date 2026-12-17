@@ -11,23 +11,35 @@ defmodule QrCodeGenSvc.Render.Shape.Connected do
 
   @radius 0.5
 
+  corner = fn
+    false, false -> @radius
+    _, _ -> 0
+  end
+
+  # A template for each of the 16 ways the neighbours can be dark, built
+  # once. Indexed by `index/4`.
+  @outlines List.to_tuple(
+              for up <- [false, true],
+                  down <- [false, true],
+                  left <- [false, true],
+                  right <- [false, true] do
+                Path.cell_rect(
+                  {corner.(up, left), corner.(up, right), corner.(down, right),
+                   corner.(down, left)}
+                )
+              end
+            )
+
   @impl true
   def path(cells, dark?) do
     Enum.map(cells, fn {x, y} ->
-      up = dark?.(x, y - 1)
-      down = dark?.(x, y + 1)
-      left = dark?.(x - 1, y)
-      right = dark?.(x + 1, y)
-
-      Path.rect(x, y, 1, 1, {
-        corner(up, left),
-        corner(up, right),
-        corner(down, right),
-        corner(down, left)
-      })
+      index = index(dark?.(x, y - 1), dark?.(x, y + 1), dark?.(x - 1, y), dark?.(x + 1, y))
+      Path.place(elem(@outlines, index), x, y)
     end)
   end
 
-  defp corner(false, false), do: @radius
-  defp corner(_, _), do: 0
+  defp index(up, down, left, right), do: bit(up, 8) + bit(down, 4) + bit(left, 2) + bit(right, 1)
+
+  defp bit(true, value), do: value
+  defp bit(false, _value), do: 0
 end

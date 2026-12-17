@@ -60,6 +60,60 @@ defmodule QrCodeGenSvc.RenderTest do
       assert path == IO.iodata_to_binary(Path.rounded_rect(3, 3, 1, 1, 0.5))
     end
 
+    # The shapes place a precomputed template in each module; the reference
+    # is the same shapes drawn the plain way, one computed path per module.
+    # Square merges runs, so it is compared by its pixels; the others must
+    # write exactly the same path data.
+    test "every shape draws what its plain definition does", %{matrix: matrix} do
+      cells = Matrix.dark_cells(matrix)
+      dark? = &Matrix.dark?(matrix, &1, &2)
+      corner = fn a, b -> if a or b, do: 0, else: 0.5 end
+
+      reference = %{
+        square: Enum.map(cells, fn {x, y} -> Path.rect(x, y, 1, 1, {0, 0, 0, 0}) end),
+        dots: Enum.map(cells, fn {x, y} -> Path.circle(x + 0.5, y + 0.5, 0.45) end),
+        rounded: Enum.map(cells, fn {x, y} -> Path.rounded_rect(x, y, 1, 1, 0.3) end),
+        connected:
+          Enum.map(cells, fn {x, y} ->
+            {up, down} = {dark?.(x, y - 1), dark?.(x, y + 1)}
+            {left, right} = {dark?.(x - 1, y), dark?.(x + 1, y)}
+
+            Path.rect(x, y, 1, 1, {
+              corner.(up, left),
+              corner.(up, right),
+              corner.(down, right),
+              corner.(down, left)
+            })
+          end)
+      }
+
+      assert same_pixels?(Shape.module(:square).path(cells, dark?), reference.square)
+
+      for name <- Shape.names() -- [:square] do
+        assert IO.iodata_to_binary(Shape.module(name).path(cells, dark?)) ==
+                 IO.iodata_to_binary(Map.fetch!(reference, name)),
+               "#{name} writes different path data"
+      end
+    end
+
+    test "square merges each run of a row into one rectangle" do
+      path =
+        IO.iodata_to_binary(
+          Shape.module(:square).path([{0, 0}, {1, 0}, {2, 0}, {4, 0}, {0, 1}], nil)
+        )
+
+      assert path == "M0 0h3v1h-3ZM4 0h1v1h-1ZM0 1h1v1h-1Z"
+    end
+
+    test "square data modules are drawn without antialiasing, other shapes with it",
+         %{matrix: matrix} do
+      assert Svg.render(matrix) =~ ~s(<path shape-rendering="crispEdges" d=")
+
+      for name <- Shape.names() -- [:square] do
+        refute Svg.render(matrix, %Style{shape: name}) =~ "crispEdges"
+      end
+    end
+
     test "the shape draws data modules only, never the finder patterns", %{matrix: matrix} do
       svg = Svg.render(matrix, %Style{shape: :dots})
       [data_path] = Regex.run(~r/<path d="([^"]*)"/, svg, capture: :all_but_first)
@@ -278,5 +332,21 @@ defmodule QrCodeGenSvc.RenderTest do
         assert Scanner.decode(png) == {:ok, data}
       end
     end
+  end
+
+  # Rasterises two path data at 10px a module, both antialiased, and
+  # compares the images: equal PNG bytes mean equal pixels.
+  defp same_pixels?(path, reference) do
+    raster = fn d ->
+      {:ok, png} =
+        Png.render(
+          ~s(<svg width="400" height="400" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">) <>
+            ~s(<rect width="40" height="40" fill="#fff"/><path d="#{IO.iodata_to_binary(d)}"/></svg>)
+        )
+
+      png
+    end
+
+    raster.(path) == raster.(reference)
   end
 end

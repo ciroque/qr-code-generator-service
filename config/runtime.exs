@@ -20,6 +20,12 @@ if System.get_env("PHX_SERVER") do
   config :qr_code_gen_svc, QrCodeGenSvcWeb.Endpoint, server: true
 end
 
+# How many QR codes a node makes at once (see QrCodeGenSvc.Limiter); one
+# per scheduler if unset.
+if max = System.get_env("QCGS_MAX_CONCURRENT") do
+  config :qr_code_gen_svc, QrCodeGenSvc.Limiter, max_concurrent: String.to_integer(max)
+end
+
 if config_env() == :prod do
   # The secret key base is used to sign/encrypt cookies and other secrets.
   # A default value is used in config/dev.exs and config/test.exs but you

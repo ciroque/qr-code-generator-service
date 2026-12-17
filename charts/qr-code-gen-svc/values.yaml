@@ -85,7 +85,10 @@ certificate:
 resources:
   limits:
     cpu: 500m
-    memory: 256Mi
+    # Idle is ~120Mi. Each generation is capped at a 64 MB heap (see
+    # app.maxConcurrent), and a PNG's rasteriser needs ~30 MB more outside
+    # the heap: two at once fit with room to spare.
+    memory: 512Mi
   requests:
     cpu: 50m
     memory: 128Mi
@@ -111,3 +114,11 @@ app:
   # secret-key-base. When set, the chart creates no Secret and ignores
   # secretKeyBase.
   existingSecret: ""
+  # How many QR codes a pod makes at once; past that, requests get 503 with
+  # Retry-After. Empty means one per scheduler (two, with erlFlags below).
+  maxConcurrent: ""
+  # Flags for the Erlang VM. By default it starts a scheduler per CPU it
+  # sees on the node, not per CPU the pod may use, and idle schedulers
+  # spin, burning the CPU limit. Match the schedulers to the limit and
+  # turn the spinning off.
+  erlFlags: "+S 2:2 +SDcpu 2:2 +sbwt none +sbwtdcpu none +sbwtdio none"

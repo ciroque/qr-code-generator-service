@@ -74,12 +74,17 @@ defmodule QrCodeGenSvc.LogoTest do
       assert svg =~ ~s(href="data:image/png;base64,#{Base.encode64(@png)}")
       assert svg =~ ~s(<image x="#{first + 0.5}" y="#{first + 0.5}")
 
-      [data] = Regex.run(~r/<path d="([^"]*)"/, svg, capture: :all_but_first)
-      starts = Regex.scan(~r/M(\d+) (\d+)h1/, data, capture: :all_but_first)
+      [data] = Regex.run(~r/<path [^>]*\bd="([^"]*)"/, svg, capture: :all_but_first)
 
-      refute Enum.any?(starts, fn [x, y] ->
-               Logo.covers?({first, side}, {String.to_integer(x), String.to_integer(y)})
-             end)
+      # Square modules come as runs along a row: "M x yh n v1h-n Z".
+      cells =
+        for [x, y, n] <- Regex.scan(~r/M(\d+) (\d+)h(\d+)v1/, data, capture: :all_but_first),
+            [x, y, n] = Enum.map([x, y, n], &String.to_integer/1),
+            dx <- 0..(n - 1),
+            do: {x + dx, y}
+
+      assert cells != []
+      refute Enum.any?(cells, &Logo.covers?({first, side}, &1))
     end
 
     test "uses the highest error correction, which holds less data", %{style: style} do

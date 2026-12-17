@@ -41,7 +41,7 @@ defmodule QrCodeGenSvc.MixProject do
       {:jason, "~> 1.4"},
       {:phoenix, "~> 1.8"},
       {:qr_code, "~> 3.2", only: :test},
-      {:resvg, "~> 0.6.0"},
+      {:rustler, "~> 0.37.3", runtime: false},
       {:telemetry_metrics, "~> 1.1"},
       {:telemetry_poller, "~> 1.3"}
     ]

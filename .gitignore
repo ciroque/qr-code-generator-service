@@ -25,3 +25,6 @@ erl_crash.dump
 # Ignore package tarball (built via "mix hex.build").
 qr_code_gen_svc-*.tar
 
+
+# The NIF Rustler builds from native/ and copies in at compile time.
+/priv/native/

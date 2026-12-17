@@ -146,6 +146,10 @@ prerelease. See the chart's README to deploy one.
 
 ## Development
 
+Building needs a Rust toolchain (1.87 or later, with `cargo`) as well as
+Elixir: `mix compile` builds the PNG renderer's NIF from `native/qrcgs_png`.
+The first build takes about a minute.
+
 ```bash
 mix setup          # fetch dependencies
 mix phx.server     # http://localhost:4000 (the form is at /)
@@ -177,8 +181,12 @@ installed. Otherwise they are skipped, as in CI.
   `Render.Shape`. The API and the scan tests pick it up from there, and a
   page test fails until the web form offers it too.
 - A PNG is the finished SVG, caption included, rasterised by
-  [resvg](https://hex.pm/packages/resvg) in `QrCodeGenSvc.Render.Png`.
+  [resvg](https://github.com/linebender/resvg) in `QrCodeGenSvc.Render.Png`.
   So both formats look the same.
+  - resvg is called through our own small NIF in `native/qrcgs_png`
+    (`Render.Png.Native`). It runs on dirty CPU schedulers: a large render
+    takes hundreds of milliseconds, and on a normal scheduler it would hold
+    up every other process queued there, health probes included.
   - Text uses only the fonts bundled in `priv/fonts`, because the runtime
     image has no fonts. `QrCodeGenSvc.Font` lists them, with the
     measurements the caption layout uses. To add a font, put its file and

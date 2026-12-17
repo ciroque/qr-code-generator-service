@@ -8,3 +8,5 @@ docs/
 .github/
 .elixir_ls/
 charts/
+native/*/target/
+priv/native/

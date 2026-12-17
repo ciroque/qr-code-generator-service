@@ -11,7 +11,8 @@ FROM hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-alpine-${ALPINE_VERSIO
 ENV MIX_ENV=prod \
     LANG=C.UTF-8
 
-RUN apk add --no-cache build-base git && \
+# Rust builds the resvg NIF in native/ (see QrCodeGenSvc.Render.Png.Native).
+RUN apk add --no-cache build-base git rust cargo && \
     mix local.hex --force && \
     mix local.rebar --force
 
@@ -24,6 +25,7 @@ COPY config/config.exs config/prod.exs config/
 RUN mix deps.compile
 
 COPY priv priv
+COPY native native
 COPY lib lib
 RUN mix compile
 

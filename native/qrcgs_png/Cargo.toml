@@ -1,0 +1,20 @@
+[package]
+name = "qrcgs_png"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "qrcgs_png"
+path = "src/lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+# Pinned to the release the `resvg` hex package used, so PNGs stay the same.
+resvg = "=0.47.0"
+rustler = "0.37"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3

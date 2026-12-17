@@ -1,8 +1,12 @@
 defmodule QrCodeGenSvc.Render.Png do
   @moduledoc """
-  Turns a rendered SVG into a PNG with [resvg](https://hex.pm/packages/resvg),
+  Turns a rendered SVG into a PNG with [resvg](https://github.com/linebender/resvg),
   so PNG output has every style, the logo and the caption, pixel for pixel
   the size of the SVG.
+
+  resvg is called through our own NIF, `QrCodeGenSvc.Render.Png.Native`,
+  which runs on dirty CPU schedulers: a render of a large code takes
+  hundreds of milliseconds, too long to hold a normal scheduler.
 
   Text is drawn with the fonts bundled in `priv/fonts` (see
   `QrCodeGenSvc.Font`), never system fonts: the runtime image has none, and
@@ -15,6 +19,7 @@ defmodule QrCodeGenSvc.Render.Png do
   """
 
   alias QrCodeGenSvc.Font
+  alias QrCodeGenSvc.Render.Png.Native
 
   @fontdb_key {__MODULE__, :fontdb}
 
@@ -25,7 +30,7 @@ defmodule QrCodeGenSvc.Render.Png do
   @spec render(binary()) :: {:ok, binary()} | {:error, term()}
   def render(svg) when is_binary(svg) do
     with :ok <- only_inline_images(svg) do
-      Resvg.svg_string_to_png_binary(svg, fontdb: fontdb(), resources_dir: resources_dir())
+      Native.render(svg, fontdb(), resources_dir())
     end
   end
 
@@ -41,19 +46,8 @@ defmodule QrCodeGenSvc.Render.Png do
   defp fontdb do
     case :persistent_term.get(@fontdb_key, nil) do
       nil ->
-        fallback = Font.default().family
-
-        {:ok, db} =
-          Resvg.init_fontdb(
-            font_files: Enum.map(Font.all(), &Path.join(fonts_dir(), &1.file)),
-            skip_system_fonts: true,
-            font_family: fallback,
-            sans_serif_family: fallback,
-            serif_family: fallback,
-            monospace_family: fallback,
-            cursive_family: fallback,
-            fantasy_family: fallback
-          )
+        files = Enum.map(Font.all(), &Path.join(fonts_dir(), &1.file))
+        {:ok, db} = Native.load_fonts(files, Font.default().family)
 
         :persistent_term.put(@fontdb_key, db)
         db

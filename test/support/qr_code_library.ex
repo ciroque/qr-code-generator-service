@@ -1,10 +1,10 @@
 defmodule QrCodeGenSvc.Encoder.QRCodeLibrary do
   @moduledoc """
-  Adapts the `qr_code` library to `QrCodeGenSvc.Encoder`.
+  Adapts the `qr_code` library to `QrCodeGenSvc.Encoder`, for tests only.
 
-  Only the library's encoder is used: its `%QRCode.QR{}` result is
-  translated into our own `QrCodeGenSvc.Matrix`, and drawing is done by
-  `QrCodeGenSvc.Render`.
+  The service encoded with this library until `QrCodeGenSvc.Encoder.Builtin`
+  replaced it. The tests keep it as a reference: the builtin encoder must
+  give the same modules.
   """
 
   @behaviour QrCodeGenSvc.Encoder

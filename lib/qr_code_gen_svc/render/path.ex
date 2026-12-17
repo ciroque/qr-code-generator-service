@@ -41,6 +41,89 @@ defmodule QrCodeGenSvc.Render.Path do
     ]
   end
 
+  # Templates: the shapes draw the same outline in every module, so they
+  # build it once, at compile time, and place it per module with integer
+  # formatting only. A coordinate in a template is the module's x or y,
+  # plus a whole number, plus a fixed decimal tail such as ".05"; placing
+  # it writes exactly what `num/1` would for the sum.
+
+  @typedoc "Path data for a shape in one module, wherever the module is: see `place/3`."
+  @type template :: [binary() | {:x | :y, 0 | 1, binary()}]
+
+  @doc "`rect(x, y, 1, 1, radii)` as a template."
+  @spec cell_rect(radii()) :: template()
+  def cell_rect(radii), do: rect_template(radii)
+
+  @doc "`circle(x + 0.5, y + 0.5, r)` as a template."
+  @spec cell_circle(number()) :: template()
+  def cell_circle(r) do
+    compile([
+      "M",
+      coord(:x, 0.5 - r),
+      " ",
+      coord(:y, 0.5),
+      "a#{num(r)} #{num(r)} 0 1 1 #{num(2 * r)} 0",
+      "a#{num(r)} #{num(r)} 0 1 1 #{num(-2 * r)} 0",
+      "Z"
+    ])
+  end
+
+  @doc "The path data of `template` in the module at integer `{x, y}`."
+  @spec place(template(), integer(), integer()) :: iodata()
+  def place(template, x, y) do
+    xs = {Integer.to_string(x), Integer.to_string(x + 1)}
+    ys = {Integer.to_string(y), Integer.to_string(y + 1)}
+
+    Enum.map(template, fn
+      part when is_binary(part) -> part
+      {:x, whole, tail} -> [elem(xs, whole), tail]
+      {:y, whole, tail} -> [elem(ys, whole), tail]
+    end)
+  end
+
+  defp rect_template({tl, tr, br, bl}) do
+    compile([
+      "M",
+      coord(:x, tl),
+      " ",
+      coord(:y, 0),
+      "H",
+      coord(:x, 1 - tr),
+      arc(tr, tr, tr),
+      "V",
+      coord(:y, 1 - br),
+      arc(br, -br, br),
+      "H",
+      coord(:x, bl),
+      arc(bl, -bl, -bl),
+      "V",
+      coord(:y, tl),
+      arc(tl, tl, -tl),
+      "Z"
+    ])
+  end
+
+  # An offset in 0..1 from the module's corner: whole part and decimal tail.
+  defp coord(axis, offset) when offset >= 0 and offset <= 1 do
+    whole = trunc(offset)
+
+    case num(offset - whole) do
+      "0" -> {axis, whole, ""}
+      "0" <> tail -> {axis, whole, tail}
+    end
+  end
+
+  # Flattens to a list of binaries and coordinates, joining adjacent text.
+  defp compile(parts) do
+    parts
+    |> List.flatten()
+    |> Enum.chunk_by(&is_binary/1)
+    |> Enum.flat_map(fn
+      [part | _] = text when is_binary(part) -> [IO.iodata_to_binary(text)]
+      coords -> coords
+    end)
+  end
+
   defp arc(r, _dx, _dy) when r == 0, do: []
   defp arc(r, dx, dy), do: ["a", num(r), " ", num(r), " 0 0 1 ", num(dx), " ", num(dy)]
 
@@ -48,11 +131,17 @@ defmodule QrCodeGenSvc.Render.Path do
   @spec num(number()) :: String.t()
   def num(n) when is_integer(n), do: Integer.to_string(n)
 
+  # float_to_binary rounds to 3 decimals itself and is ~30x faster than
+  # Float.round, which mattered: shapes call this for every module.
   def num(n) when is_float(n) do
-    rounded = Float.round(n, 3)
+    case :erlang.float_to_binary(n, [:compact, decimals: 3]) do
+      "-0.0" ->
+        "0"
 
-    if rounded == trunc(rounded),
-      do: Integer.to_string(trunc(rounded)),
-      else: :erlang.float_to_binary(rounded, [:compact, decimals: 3])
+      text ->
+        if String.ends_with?(text, ".0"),
+          do: binary_part(text, 0, byte_size(text) - 2),
+          else: text
+    end
   end
 end

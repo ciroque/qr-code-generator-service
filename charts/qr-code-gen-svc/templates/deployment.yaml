@@ -61,6 +61,14 @@ spec:
             # as a remote shell. The pods don't cluster, so nothing needs it.
             - name: RELEASE_DISTRIBUTION
               value: none
+            {{- with .Values.app.erlFlags }}
+            - name: ERL_FLAGS
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.app.maxConcurrent }}
+            - name: QCGS_MAX_CONCURRENT
+              value: {{ . | quote }}
+            {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.service.targetPort }}

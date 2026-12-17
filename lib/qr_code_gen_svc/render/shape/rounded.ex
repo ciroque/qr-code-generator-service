@@ -6,8 +6,8 @@ defmodule QrCodeGenSvc.Render.Shape.Rounded do
   alias QrCodeGenSvc.Render.Path
 
   @radius 0.3
+  @module Path.cell_rect({@radius, @radius, @radius, @radius})
 
   @impl true
-  def path(cells, _dark?),
-    do: Enum.map(cells, fn {x, y} -> Path.rounded_rect(x, y, 1, 1, @radius) end)
+  def path(cells, _dark?), do: Enum.map(cells, fn {x, y} -> Path.place(@module, x, y) end)
 end

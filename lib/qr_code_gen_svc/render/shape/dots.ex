@@ -9,8 +9,8 @@ defmodule QrCodeGenSvc.Render.Shape.Dots do
   alias QrCodeGenSvc.Render.Path
 
   @radius 0.45
+  @dot Path.cell_circle(@radius)
 
   @impl true
-  def path(cells, _dark?),
-    do: Enum.map(cells, fn {x, y} -> Path.circle(x + 0.5, y + 0.5, @radius) end)
+  def path(cells, _dark?), do: Enum.map(cells, fn {x, y} -> Path.place(@dot, x, y) end)
 end

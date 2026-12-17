@@ -11,8 +11,8 @@ defmodule QrCodeGenSvc.Application do
       QrCodeGenSvcWeb.Telemetry,
       {DNSCluster, query: Application.get_env(:qr_code_gen_svc, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: QrCodeGenSvc.PubSub},
-      # Start a worker by calling: QrCodeGenSvc.Worker.start_link(arg)
-      # {QrCodeGenSvc.Worker, arg},
+      # Bounds how many QR codes are made at once, and what each may use.
+      QrCodeGenSvc.Limiter,
       # Start to serve requests, typically the last entry
       QrCodeGenSvcWeb.Endpoint
     ]

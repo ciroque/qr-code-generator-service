@@ -21,7 +21,7 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
 
   require Logger
 
-  alias QrCodeGenSvc.{Caption, CreateResponse, Font, Generator, Style}
+  alias QrCodeGenSvc.{Caption, CreateResponse, Font, Generator, Limiter, Style}
 
   @content_types %{svg: "image/svg+xml", png: "image/png"}
 
@@ -37,9 +37,25 @@ defmodule QrCodeGenSvcWeb.QrCodeController do
          {:ok, font} <- font(params),
          {:ok, style} <- style(params),
          {:ok, image} <-
-           Generator.generate_qr_code(data, format, caption: caption, font: font, style: style) do
+           Limiter.run(fn ->
+             Generator.generate_qr_code(data, format, caption: caption, font: font, style: style)
+           end) do
       send_image(conn, response, format, image)
     else
+      {:error, :busy} ->
+        conn
+        |> put_resp_header("retry-after", "1")
+        |> error(:service_unavailable, "the service is busy; try again in a moment")
+
+      {:error, reason} when reason in [:heap_limit, :timeout] ->
+        Logger.warning("QR code generation stopped: #{reason}")
+
+        error(
+          conn,
+          :service_unavailable,
+          "that QR code took too much to make; try a simpler style"
+        )
+
       {:error, {:too_large, max}} ->
         error(conn, :request_entity_too_large, "data is longer than #{max} bytes")
 

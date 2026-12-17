@@ -36,6 +36,25 @@ jobs:
 #          key: ${{ runner.os }}-mix-${{ hashFiles('**/mix.lock') }}
 #          restore-keys: ${{ runner.os }}-mix-
 
+      # Rustler builds the PNG renderer's NIF from native/ on compile. Keep
+      # cargo's downloads and build output, keyed on the toolchain and the
+      # lockfile; a change to our own crate rebuilds just that crate.
+      - name: Get Rust version
+        id: rust
+        run: echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Rust build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            native/qrcgs_png/target/
+          key: cargo-${{ runner.os }}-${{ steps.rust.outputs.version }}-${{ hashFiles('native/qrcgs_png/Cargo.lock') }}
+          restore-keys: |
+            cargo-${{ runner.os }}-${{ steps.rust.outputs.version }}-
+
       - name: Install dependencies
         run: mix deps.get
 

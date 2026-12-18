@@ -177,6 +177,13 @@
     } catch (_) { /* the version is a nicety */ }
   }
 
+  // An Easter egg: at night (dark mode) the sign is unlit until somebody
+  // clicks it, then it flickers on like a warming neon tube. Click again
+  // to switch it off. The CSS does the rest; light mode ignores the class.
+  $("sign").addEventListener("click", () => {
+    document.querySelector(".marquee").classList.toggle("lit");
+  });
+
   form.addEventListener("submit", create);
   logo.addEventListener("change", readLogo);
   logoClear.addEventListener("click", clearLogo);

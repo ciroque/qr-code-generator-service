@@ -1,6 +1,7 @@
 /* A 1950s diner: cream and cherry red with aqua trim, checkerboard floors,
    atomic starbursts, a Pacifico sign and Oswald menu lettering. Dark mode
-   is the drive-in at night, in neon.
+   is the drive-in at night, where the sign is a neon tube that is off until
+   somebody clicks it (see "The sign").
 
    Everything is drawn with CSS and files under /fonts and /images, because
    the page's content security policy allows no inline styles or data: URLs. */
@@ -39,6 +40,7 @@
   /* Focus rings need 3:1 against the card and page: teal is about 5.5:1
      on cream, where mustard would be under 2:1. */
   --focus: #0b6e70;
+  --sign-color: var(--cherry);
   --sign-shadow: 3px 3px 0 var(--aqua);
 
   --display: "Pacifico", "Brush Script MT", cursive;
@@ -63,8 +65,12 @@
     --field: #1b2042;
     --error-bg: #3a1f3a;
     --focus: #ffc857;
-    /* A neon sign rather than a painted one. */
-    --sign-shadow: 0 0 4px #ff5a6e, 0 0 14px #ff5a6e, 0 0 28px rgb(255 90 110 / .55);
+    /* A neon sign rather than a painted one, unlit until it is clicked.
+       The unlit tube is about 3.5:1 on the page, enough for large text. */
+    --sign-color: #8a6878;
+    --sign-shadow: none;
+    --neon-core: #ffe3e8;
+    --neon-glow: 0 0 2px #fff, 0 0 6px #ff5a6e, 0 0 16px #ff5a6e, 0 0 32px rgb(255 90 110 / .6);
   }
 }
 
@@ -130,8 +136,56 @@ h1 {
   font-weight: 400;
   font-size: clamp(2rem, 8vw, 3.1rem);
   line-height: 1.2;
-  color: var(--cherry);
+  color: var(--sign-color);
   text-shadow: var(--sign-shadow);
+}
+
+/* The sign is an Easter egg (app.js toggles .lit on a click), so it gives
+   no hint: no pointer, and a double tap doesn't select it. */
+.marquee h1 {
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  .marquee::before,
+  .marquee::after { opacity: .45; }
+
+  .marquee.lit h1,
+  .marquee.lit .tube {
+    color: var(--neon-core);
+    text-shadow: var(--neon-glow);
+  }
+
+  /* A neon tube warming up: two stutters, then on, and the G cuts out once
+     more before it holds. At most three flashes in any second. */
+  .marquee.lit h1 { animation: neon-on 2s both; }
+  .marquee.lit .tube { animation: neon-tube-on 2s both; }
+
+  /* The starbursts come on once the sign has settled. */
+  .marquee.lit::before,
+  .marquee.lit::after { opacity: 1; transition: opacity .3s 1.3s, filter .3s 1.3s; }
+  .marquee.lit::before { filter: drop-shadow(0 0 8px var(--mustard)); }
+  .marquee.lit::after { filter: drop-shadow(0 0 8px var(--pink)); }
+}
+
+@keyframes neon-on {
+  0%, 7%, 12%, 29%, 34%, 37% { color: var(--sign-color); text-shadow: none; }
+  8%, 11%, 30%, 33%, 38%, 100% { color: var(--neon-core); text-shadow: var(--neon-glow); }
+}
+
+@keyframes neon-tube-on {
+  0%, 7%, 12%, 29%, 34%, 37%, 56%, 61% { color: var(--sign-color); text-shadow: none; }
+  8%, 11%, 30%, 33%, 38%, 55%, 62%, 100% { color: var(--neon-core); text-shadow: var(--neon-glow); }
+}
+
+/* Without motion, the sign fades on instead. */
+@media (prefers-reduced-motion: reduce) {
+  .marquee h1, .marquee .tube { transition: color .4s, text-shadow .4s; }
+  .marquee.lit h1, .marquee.lit .tube { animation: none; }
+  .marquee.lit::before, .marquee.lit::after { transition-delay: 0s; }
 }
 
 .tagline {

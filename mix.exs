@@ -4,7 +4,7 @@ defmodule QrCodeGenSvc.MixProject do
   def project do
     [
       app: :qr_code_gen_svc,
-      version: "0.11.0",
+      version: "0.12.0",
       elixir: "~> 1.15",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
